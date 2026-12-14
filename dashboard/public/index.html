@@ -189,6 +189,7 @@
     body.wide-report:not(.is-full) #tab-ozonfbo .panel,
     body.wide-report:not(.is-full) #tab-ozonfbofilters .panel,
     body.wide-report:not(.is-full) #tab-ozonstocks .panel,
+    body.wide-report:not(.is-full) #tab-ozontimer .panel,
     body.wide-report:not(.is-full) #tab-units .panel,
     body.wide-report:not(.is-full) #tab-wb .panel,
     body.wide-report:not(.is-full) #tab-wbfbs .panel,
@@ -455,6 +456,8 @@
     body.wide-report:not(.is-full) #tab-ozonfbofilters .report-stage-inner,
     body.wide-report:not(.is-full) #tab-ozonstocks .report-stage,
     body.wide-report:not(.is-full) #tab-ozonstocks .report-stage-inner,
+    body.wide-report:not(.is-full) #tab-ozontimer .report-stage,
+    body.wide-report:not(.is-full) #tab-ozontimer .report-stage-inner,
     body.wide-report:not(.is-full) #tab-units .report-stage,
     body.wide-report:not(.is-full) #tab-units .report-stage-inner,
     body.wide-report:not(.is-full) #tab-wb .report-stage,
@@ -477,6 +480,7 @@
     body.wide-report:not(.is-full) #tab-ozonfbo .pnl-scroll,
     body.wide-report:not(.is-full) #tab-ozonfbofilters .pnl-scroll,
     body.wide-report:not(.is-full) #tab-ozonstocks .pnl-scroll,
+    body.wide-report:not(.is-full) #tab-ozontimer .pnl-scroll,
     body.wide-report:not(.is-full) #tab-units .pnl-scroll,
     body.wide-report:not(.is-full) #tab-wb .pnl-scroll,
     body.wide-report:not(.is-full) #tab-wbfbs .pnl-scroll,
@@ -494,6 +498,7 @@
     body.wide-report:not(.is-full) #tab-ozonfbo table.ozon,
     body.wide-report:not(.is-full) #tab-ozonfbofilters table.ozon,
     body.wide-report:not(.is-full) #tab-ozonstocks table.ozon,
+    body.wide-report:not(.is-full) #tab-ozontimer table.ozon,
     body.wide-report:not(.is-full) #tab-units table.pnl,
     body.wide-report:not(.is-full) #tab-wb table.ozon,
     body.wide-report:not(.is-full) #tab-wbfbs table.ozon,
@@ -511,6 +516,7 @@
     body.wide-report:not(.is-full) #tab-ozonfbo table.ozon td.name,
     body.wide-report:not(.is-full) #tab-ozonfbofilters table.ozon td.name,
     body.wide-report:not(.is-full) #tab-ozonstocks table.ozon td.name,
+    body.wide-report:not(.is-full) #tab-ozontimer table.ozon td.name,
     body.wide-report:not(.is-full) #tab-units table.pnl td.name,
     body.wide-report:not(.is-full) #tab-wb table.ozon td.name,
     body.wide-report:not(.is-full) #tab-wbfbs table.ozon td.name,
@@ -534,6 +540,8 @@
     body.wide-report:not(.is-full) #tab-ozonfbofilters table.ozon td.num,
     body.wide-report:not(.is-full) #tab-ozonstocks table.ozon th.num,
     body.wide-report:not(.is-full) #tab-ozonstocks table.ozon td.num,
+    body.wide-report:not(.is-full) #tab-ozontimer table.ozon th.num,
+    body.wide-report:not(.is-full) #tab-ozontimer table.ozon td.num,
     body.wide-report:not(.is-full) #tab-units table.pnl th.num,
     body.wide-report:not(.is-full) #tab-units table.pnl td.num,
     body.wide-report:not(.is-full) #tab-wb table.ozon th.num,
@@ -1997,6 +2005,40 @@
     @media (min-width: 701px) {
       #tab-ozonfbo .ozon-fbo-mobile { display: none; }
     }
+    .ozontimer-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .ozontimer-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: var(--card);
+    }
+    .ozontimer-card .label { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+    .ozontimer-card .value { font-weight: 650; font-size: 15px; line-height: 1.35; }
+    .ozontimer-card.urgent .value { color: #b45309; }
+    .ozontimer-banner {
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 8px 0;
+      border: 1px solid var(--line);
+      font-size: 14px;
+    }
+    .ozontimer-banner.critical { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .ozontimer-banner.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    body.theme-dark .ozontimer-banner.critical { background: #3f1d1d; border-color: #7f1d1d; color: #fecaca; }
+    body.theme-dark .ozontimer-banner.warn { background: #3b2f14; border-color: #854d0e; color: #fde68a; }
+    #ozontimer-table tr.timer-off td { background: rgba(245, 158, 11, 0.12); }
+    #ozontimer-table tr.timer-error td { background: rgba(239, 68, 68, 0.1); }
+    #ozontimer-table tr.timer-excluded td { opacity: 0.7; }
+    .ozontimer-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 10px 0; }
+    .ozontimer-actions label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+    .ozontimer-hint { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
+    .ozontimer-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 8px 0; }
+    .ozontimer-filters label { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
   </style>
 </head>
 <body>
@@ -2030,6 +2072,7 @@
         <button type="button" class="tab" data-tab="ozonfbo" role="tab" aria-selected="false">Отгрузки ФБО Озон</button>
         <button type="button" class="tab" data-tab="ozonfbofilters" role="tab" aria-selected="false">Поставки ФБО с фильтрами</button>
         <button type="button" class="tab" data-tab="ozonstocks" role="tab" aria-selected="false">Остатки по складам Озон</button>
+        <button type="button" class="tab" data-tab="ozontimer" role="tab" aria-selected="false">Таймер акций Озон</button>
         <button type="button" class="tab" data-tab="wb" role="tab" aria-selected="false">WB рентабельность</button>
         <button type="button" class="tab" data-tab="wbfbs" role="tab" aria-selected="false">Поставки ФБС WB</button>
         <button type="button" class="tab" data-tab="debtors" role="tab" aria-selected="false">Задолженность клиентов</button>
@@ -2175,6 +2218,7 @@
             <label><input type="checkbox" id="new-ozonfbo"> Отгрузки ФБО Озон</label>
             <label><input type="checkbox" id="new-ozonfbofilters"> Поставки ФБО с фильтрами</label>
             <label><input type="checkbox" id="new-ozonstocks"> Остатки по складам Озон</label>
+            <label><input type="checkbox" id="new-ozontimer"> Таймер акций Озон</label>
             <label><input type="checkbox" id="new-wb"> WB рентабельность</label>
             <label><input type="checkbox" id="new-wbfbs"> Поставки ФБС WB</label>
             <label><input type="checkbox" id="new-debtors"> Задолженность клиентов</label>
@@ -2602,6 +2646,14 @@
         </form>
         <div id="ozonstocks-err" class="err" hidden></div>
         <div id="ozonstocks-report"></div>
+      </section>
+    </div>
+    <div id="tab-ozontimer" class="tab-panel" hidden>
+      <section class="panel">
+        <h2 class="tab-intro">Таймер акций Озон</h2>
+        <p class="lead tab-intro">Состояние «Ограничения для акций» EcoTIDY и продление через Seller API. Планово — 3-го и 19-го в 15:00 МСК; внепланово — если осталось меньше порога дней.</p>
+        <div id="ozontimer-err" class="err" hidden></div>
+        <div id="ozontimer-report"></div>
       </section>
     </div>
     <div id="tab-wb" class="tab-panel" hidden>
@@ -5493,6 +5545,391 @@
       }
     }
 
+    let ozontimerLoaded = false;
+    let ozontimerInflight = false;
+    let ozontimerData = null;
+    let ozontimerSelected = new Set();
+    let ozontimerPoll = null;
+    let ozontimerFilter = { q: "", off: false, soon: false, errors: false, excluded: false };
+
+    function ozontimerErr(text) {
+      const el = document.getElementById("ozontimer-err");
+      if (!el) return;
+      if (!text) {
+        el.hidden = true;
+        el.textContent = "";
+        return;
+      }
+      el.hidden = false;
+      el.textContent = text;
+    }
+
+    function ozontimerExpectedFactHint() {
+      const d = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      return d.toLocaleString("ru-RU", {
+        timeZone: "Europe/Moscow",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).replace(",", "");
+    }
+
+    function ozontimerVisibleRows() {
+      const rows = ozontimerData?.products || [];
+      const n = Number(ozontimerData?.settings?.thresholdDays ?? 5);
+      const q = String(ozontimerFilter.q || "").trim().toLowerCase();
+      return rows.filter((row) => {
+        if (q && !String(row.offerId || "").toLowerCase().includes(q) && !String(row.productId).includes(q)) return false;
+        if (ozontimerFilter.off && row.enabled) return false;
+        if (ozontimerFilter.soon && !(row.daysLeft != null && row.daysLeft < n)) return false;
+        if (ozontimerFilter.errors && row.lastResult !== "error") return false;
+        if (ozontimerFilter.excluded && !row.excluded) return false;
+        return true;
+      });
+    }
+
+    function ozontimerSyncSelectionDefaults() {
+      const next = new Set();
+      for (const row of ozontimerData?.products || []) {
+        if (row.excluded) continue;
+        if (ozontimerSelected.has(String(row.productId)) || (!ozontimerLoaded && !ozontimerSelected.size)) {
+          next.add(String(row.productId));
+        }
+      }
+      if (!ozontimerSelected.size) {
+        for (const row of ozontimerData?.products || []) {
+          if (!row.excluded) next.add(String(row.productId));
+        }
+      }
+      ozontimerSelected = next;
+    }
+
+    function renderOzonTimerBoard() {
+      const box = document.getElementById("ozontimer-report");
+      if (!box || !ozontimerData) {
+        if (box) box.innerHTML = "";
+        return;
+      }
+      const isAdmin = !!ozontimerData.admin || !!USER.admin;
+      const cards = ozontimerData.cards || {};
+      const key = ozontimerData.key || {};
+      const warnings = ozontimerData.warnings || [];
+      const defaults = ozontimerData.defaults || {};
+      const untilMin = defaults.untilMin || "";
+      const untilMax = defaults.untilMax || "";
+      const untilVal = document.getElementById("ozontimer-until")?.value || defaults.untilDate || untilMax;
+      const progress = ozontimerData.progress || {};
+      const lastSummary = ozontimerData.lastSummaryHtml || "";
+
+      const warnHtml = warnings.map((w) => {
+        const lvl = w.level === "critical" ? "critical" : "warn";
+        return `<div class="ozontimer-banner ${lvl}"><strong>${escapeHtml(w.event || "")}</strong> · ${escapeHtml(w.at || "")}<br>${escapeHtml(w.detail || "")}</div>`;
+      }).join("");
+
+      const nearest = cards.nearest;
+      const last = cards.lastRun;
+      const cardsHtml = `
+        <div class="ozontimer-cards">
+          <div class="ozontimer-card"><div class="label">Товары</div><div class="value">${cards.products?.total ?? 0} неархивных / ${cards.products?.enabled ?? 0} с ограничением / ${cards.products?.excluded ?? 0} исключено</div></div>
+          <div class="ozontimer-card ${nearest?.urgent ? "urgent" : ""}"><div class="label">Ближайшее окончание</div><div class="value">${nearest ? `${escapeHtml(nearest.expiredAtMsk || "—")} · ${nearest.daysLeft ?? "—"} дн. · ${escapeHtml(nearest.offerId || nearest.productId || "")}` : "нет"}</div></div>
+          <div class="ozontimer-card"><div class="label">Последний запуск</div><div class="value">${last ? `${escapeHtml(last.atMsk || "")} · ${escapeHtml(last.type || "")}<br>продлено ${last.extended ?? 0}, ошибки ${last.errors ?? 0}` : "ещё не было"}</div></div>
+          <div class="ozontimer-card"><div class="label">Следующий плановый</div><div class="value">${escapeHtml(cards.nextPlanned?.atMsk || "—")}</div></div>
+          <div class="ozontimer-card"><div class="label">Срок ключа</div><div class="value">${key.configured ? `${escapeHtml(key.expiresAtMsk || "—")} · ${key.daysLeft ?? "—"} дн. · Admin: ${key.hasAdmin ? "да" : "нет"}` : "ключ не задан"}</div></div>
+        </div>`;
+
+      const adminBar = isAdmin ? `
+        <div class="ozontimer-actions">
+          <button type="button" id="ozontimer-refresh">Обновить</button>
+          <button type="button" id="ozontimer-check-key">Проверить ключ</button>
+          <button type="button" id="ozontimer-pilot">Пробный запуск</button>
+          <label>Дата, до которой продляем
+            <input id="ozontimer-until" type="date" min="${escapeHtml(untilMin)}" max="${escapeHtml(untilMax)}" value="${escapeHtml(untilVal)}">
+          </label>
+          <button type="button" id="ozontimer-run" ${progress.running ? "disabled" : ""}>Продлить</button>
+          <button type="button" id="ozontimer-select-all">Отметить все</button>
+          <button type="button" id="ozontimer-select-none">Снять все</button>
+          <button type="button" id="ozontimer-select-off">Снять товары без ограничения</button>
+        </div>
+        <p class="ozontimer-hint" id="ozontimer-date-hint">Ozon продлевает на 30 дней от момента нажатия. Фактическая дата окончания будет около ${escapeHtml(ozontimerExpectedFactHint())} МСК</p>
+      ` : `
+        <div class="ozontimer-actions">
+          <button type="button" id="ozontimer-refresh">Обновить</button>
+        </div>`;
+
+      const filters = `
+        <div class="ozontimer-filters">
+          <input id="ozontimer-search" type="search" placeholder="Поиск offer_id / product_id" value="${escapeHtml(ozontimerFilter.q)}">
+          <label><input type="checkbox" id="ozontimer-f-off" ${ozontimerFilter.off ? "checked" : ""}> ограничение выключено</label>
+          <label><input type="checkbox" id="ozontimer-f-soon" ${ozontimerFilter.soon ? "checked" : ""}> &lt; N дней</label>
+          <label><input type="checkbox" id="ozontimer-f-err" ${ozontimerFilter.errors ? "checked" : ""}> ошибки</label>
+          <label><input type="checkbox" id="ozontimer-f-ex" ${ozontimerFilter.excluded ? "checked" : ""}> исключённые</label>
+          <a href="#" id="ozontimer-only-err">Только ошибки</a>
+        </div>`;
+
+      const visible = ozontimerVisibleRows();
+      let marked = 0;
+      let markedOff = 0;
+      for (const row of visible) {
+        if (ozontimerSelected.has(String(row.productId))) {
+          marked += 1;
+          if (!row.enabled) markedOff += 1;
+        }
+      }
+      const counter = `<p class="meta">По состоянию на ${escapeHtml(ozontimerData.asOfMsk || "—")} МСК. Отмечено ${marked} из ${visible.length}; из них ограничение выключено у ${markedOff}.${progress.running ? " Идёт продление…" : ""} ${lastSummary}</p>`;
+
+      const headCheck = isAdmin ? `<th></th>` : "";
+      const body = visible.map((row) => {
+        const id = String(row.productId);
+        const cls = [
+          !row.enabled ? "timer-off" : "",
+          row.lastResult === "error" ? "timer-error" : "",
+          row.excluded ? "timer-excluded" : "",
+        ].filter(Boolean).join(" ");
+        const check = isAdmin
+          ? `<td><input type="checkbox" data-pid="${escapeHtml(id)}" ${row.excluded ? "disabled" : ""} ${!row.excluded && ozontimerSelected.has(id) ? "checked" : ""}></td>`
+          : "";
+        return `<tr class="${cls}">${check}<td class="name">${escapeHtml(row.offerId || "—")}${row.excluded ? ' <span class="meta">исключён</span>' : ""}</td><td>${escapeHtml(id)}</td><td>${row.enabled ? "вкл" : "выкл"}</td><td>${escapeHtml(row.expiredAtMsk || "—")}</td><td class="num">${row.daysLeft ?? "—"}</td><td>${escapeHtml(row.lastResult || "")}</td><td>${escapeHtml(row.lastReason || "")}</td></tr>`;
+      }).join("");
+
+      const history = (ozontimerData.history || []).slice(0, 20).map((h) =>
+        `<tr><td>${escapeHtml(h.atMsk || "")}</td><td>${escapeHtml(h.type || "")}</td><td>${escapeHtml(h.initiator || "")}</td><td class="num">${h.extended ?? 0}/${h.errors ?? 0}</td><td>${escapeHtml(h.minExpiredAtMsk || "")} … ${escapeHtml(h.maxExpiredAtMsk || "")}</td></tr>`
+      ).join("");
+
+      const settings = ozontimerData.settings || {};
+      const settingsHtml = isAdmin ? `
+        <h3>Настройки</h3>
+        <form class="pnl-toolbar" id="ozontimer-settings-form">
+          <div><label>Режим расписания</label>
+            <select id="ozontimer-mode">
+              <option value="explicit" ${settings.mode === "explicit" ? "selected" : ""}>Явный список</option>
+              <option value="enabled" ${settings.mode === "enabled" ? "selected" : ""}>Только включённые</option>
+              <option value="all" ${settings.mode === "all" ? "selected" : ""}>Все неархивные</option>
+            </select>
+          </div>
+          <div><label>N (дней)</label><input id="ozontimer-n" type="number" min="0" value="${Number(settings.thresholdDays ?? 5)}"></div>
+          <div><label>K ключа</label><input id="ozontimer-k" type="number" min="1" value="${Number(settings.keyWarnDays ?? 14)}"></div>
+          <div><label>Дни плана</label><input id="ozontimer-days" value="${escapeHtml((settings.scheduleDays || [3, 19]).join(","))}"></div>
+          <div><label>Час МСК</label><input id="ozontimer-hour" type="number" min="0" max="23" value="${Number(settings.scheduleHour ?? 15)}"></div>
+          <div><label>Минута</label><input id="ozontimer-minute" type="number" min="0" max="59" value="${Number(settings.scheduleMinute ?? 0)}"></div>
+          <div><label>Исключённые product_id</label><input id="ozontimer-ex-p" value="${escapeHtml((settings.excludeProductIds || []).join(", "))}" style="min-width:220px"></div>
+          <div><label>Явный список product_id</label><input id="ozontimer-list-p" value="${escapeHtml((settings.productIds || []).join(", "))}" style="min-width:220px"></div>
+          <button type="submit">Сохранить настройки</button>
+        </form>
+      ` : "";
+
+      box.innerHTML = `
+        ${warnHtml}
+        ${cardsHtml}
+        ${adminBar}
+        ${filters}
+        ${counter}
+        <div class="pnl-scroll report-stage"><div class="report-stage-inner">
+          <table class="ozon" id="ozontimer-table">
+            <thead><tr>${headCheck}<th>offer_id</th><th>product_id</th><th>ограничение</th><th>окончание (МСК)</th><th>дней</th><th>результат</th><th>причина</th></tr></thead>
+            <tbody>${body || `<tr><td colspan="${isAdmin ? 8 : 7}">Нет строк</td></tr>`}</tbody>
+          </table>
+        </div></div>
+        <h3>История запусков</h3>
+        <div class="pnl-scroll"><table class="ozon"><thead><tr><th>время</th><th>тип</th><th>инициатор</th><th>продлено/ошибки</th><th>даты</th></tr></thead><tbody>${history || "<tr><td colspan=5>Пусто</td></tr>"}</tbody></table></div>
+        ${settingsHtml}
+      `;
+      wireOzonTimerDom();
+    }
+
+    function wireOzonTimerDom() {
+      document.getElementById("ozontimer-refresh")?.addEventListener("click", () => loadOzonTimerBoard(true));
+      document.getElementById("ozontimer-search")?.addEventListener("input", (e) => {
+        ozontimerFilter.q = e.target.value || "";
+        renderOzonTimerBoard();
+      });
+      const bindFilter = (id, key) => {
+        document.getElementById(id)?.addEventListener("change", (e) => {
+          ozontimerFilter[key] = !!e.target.checked;
+          renderOzonTimerBoard();
+        });
+      };
+      bindFilter("ozontimer-f-off", "off");
+      bindFilter("ozontimer-f-soon", "soon");
+      bindFilter("ozontimer-f-err", "errors");
+      bindFilter("ozontimer-f-ex", "excluded");
+      document.getElementById("ozontimer-only-err")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        ozontimerFilter.errors = true;
+        renderOzonTimerBoard();
+      });
+      document.getElementById("ozontimer-until")?.addEventListener("input", () => {
+        const hint = document.getElementById("ozontimer-date-hint");
+        if (hint) hint.textContent = `Ozon продлевает на 30 дней от момента нажатия. Фактическая дата окончания будет около ${ozontimerExpectedFactHint()} МСК`;
+        const btn = document.getElementById("ozontimer-run");
+        const until = document.getElementById("ozontimer-until");
+        if (btn && until) {
+          const min = until.min;
+          const max = until.max;
+          const v = until.value;
+          btn.disabled = !v || v < min || v > max || !ozontimerSelected.size || !!ozontimerData?.progress?.running;
+        }
+      });
+      document.querySelectorAll("#ozontimer-table input[data-pid]")?.forEach((el) => {
+        el.addEventListener("change", () => {
+          const id = el.getAttribute("data-pid");
+          if (el.checked) ozontimerSelected.add(id);
+          else ozontimerSelected.delete(id);
+          renderOzonTimerBoard();
+        });
+      });
+      document.getElementById("ozontimer-select-all")?.addEventListener("click", () => {
+        for (const row of ozontimerVisibleRows()) {
+          if (!row.excluded) ozontimerSelected.add(String(row.productId));
+        }
+        renderOzonTimerBoard();
+      });
+      document.getElementById("ozontimer-select-none")?.addEventListener("click", () => {
+        for (const row of ozontimerVisibleRows()) ozontimerSelected.delete(String(row.productId));
+        renderOzonTimerBoard();
+      });
+      document.getElementById("ozontimer-select-off")?.addEventListener("click", () => {
+        for (const row of ozontimerVisibleRows()) {
+          if (!row.enabled) ozontimerSelected.delete(String(row.productId));
+        }
+        renderOzonTimerBoard();
+      });
+      document.getElementById("ozontimer-check-key")?.addEventListener("click", async () => {
+        try {
+          const data = await api("/api/ozontimer/check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ what: "key" }),
+          });
+          window.alert(`Ключ задан: ${data.configured ? "да" : "нет"}; Admin: ${data.hasAdmin ? "да" : "нет"}; срок: ${data.expiresAtMsk || "—"}`);
+          await loadOzonTimerBoard(true);
+        } catch (e) {
+          ozontimerErr(e.message || String(e));
+        }
+      });
+      document.getElementById("ozontimer-pilot")?.addEventListener("click", async () => {
+        const until = document.getElementById("ozontimer-until")?.value;
+        if (!until) return;
+        if (!window.confirm("Пробный запуск: один товар с уже включённым ограничением. Продолжить?")) return;
+        try {
+          await api("/api/ozontimer/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mode: "pilot", untilDate: until }),
+          });
+          pollOzonTimerUntilDone();
+        } catch (e) {
+          ozontimerErr(e.message || String(e));
+        }
+      });
+      document.getElementById("ozontimer-run")?.addEventListener("click", async () => {
+        const until = document.getElementById("ozontimer-until")?.value;
+        const ids = [...ozontimerSelected];
+        if (!ids.length || !until) return;
+        let off = 0;
+        for (const row of ozontimerData?.products || []) {
+          if (ozontimerSelected.has(String(row.productId)) && !row.enabled) off += 1;
+        }
+        const expected = ozontimerExpectedFactHint();
+        const msg = `Продлить ${ids.length} товар(ов)?\nОграничение будет включено впервые у ${off}.\nВыбрана дата ${until}.\nФактическая дата у Ozon будет около ${expected} МСК.`;
+        if (!window.confirm(msg)) return;
+        try {
+          await api("/api/ozontimer/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ productIds: ids, untilDate: until }),
+          });
+          pollOzonTimerUntilDone();
+        } catch (e) {
+          ozontimerErr(e.message || String(e));
+        }
+      });
+      document.getElementById("ozontimer-settings-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const split = (v) => String(v || "").split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+        try {
+          await api("/api/ozontimer/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode: document.getElementById("ozontimer-mode")?.value,
+              thresholdDays: Number(document.getElementById("ozontimer-n")?.value || 5),
+              keyWarnDays: Number(document.getElementById("ozontimer-k")?.value || 14),
+              scheduleDays: split(document.getElementById("ozontimer-days")?.value),
+              scheduleHour: Number(document.getElementById("ozontimer-hour")?.value || 15),
+              scheduleMinute: Number(document.getElementById("ozontimer-minute")?.value || 0),
+              excludeProductIds: split(document.getElementById("ozontimer-ex-p")?.value),
+              productIds: split(document.getElementById("ozontimer-list-p")?.value),
+            }),
+          });
+          await loadOzonTimerBoard(true);
+        } catch (err) {
+          ozontimerErr(err.message || String(err));
+        }
+      });
+    }
+
+    function pollOzonTimerUntilDone() {
+      if (ozontimerPoll) clearInterval(ozontimerPoll);
+      ozontimerPoll = setInterval(async () => {
+        try {
+          const st = await api("/api/ozontimer/state", { method: "GET" });
+          if (ozontimerData) ozontimerData.progress = st;
+          renderOzonTimerBoard();
+          if (!st.running) {
+            clearInterval(ozontimerPoll);
+            ozontimerPoll = null;
+            await loadOzonTimerBoard(true);
+          }
+        } catch {
+          /* ignore */
+        }
+      }, 2000);
+    }
+
+    async function loadOzonTimerBoard(force = false) {
+      if (USER.tabs?.ozontimer === false || ozontimerInflight) return;
+      if (ozontimerLoaded && !force) return;
+      ozontimerInflight = true;
+      ozontimerErr("");
+      const box = document.getElementById("ozontimer-report");
+      if (box && !ozontimerData) box.innerHTML = `<p class="pnl-note">Загружаем товары и статусы таймера…</p>`;
+      try {
+        const q = force ? "?refresh=1" : "";
+        const report = await api("/api/ozontimer" + q, { method: "GET" });
+        const prevSelected = new Set(ozontimerSelected);
+        ozontimerData = report;
+        if (!prevSelected.size) {
+          ozontimerSelected = new Set(
+            (report.products || []).filter((p) => !p.excluded).map((p) => String(p.productId))
+          );
+        } else {
+          ozontimerSelected = new Set(
+            (report.products || [])
+              .filter((p) => !p.excluded && prevSelected.has(String(p.productId)))
+              .map((p) => String(p.productId))
+          );
+          if (!ozontimerSelected.size) {
+            ozontimerSelected = new Set(
+              (report.products || []).filter((p) => !p.excluded).map((p) => String(p.productId))
+            );
+          }
+        }
+        if (report.cards?.lastRun) {
+          report.lastSummaryHtml = `Итог: продлено ${report.cards.lastRun.extended ?? 0}, ошибки ${report.cards.lastRun.errors ?? 0}.`;
+        }
+        ozontimerLoaded = true;
+        renderOzonTimerBoard();
+      } catch (e) {
+        ozontimerLoaded = false;
+        ozontimerErr(e.message || String(e));
+      } finally {
+        ozontimerInflight = false;
+      }
+    }
+
     let wbLoaded = false;
     let wbInflight = false;
 
@@ -8050,7 +8487,7 @@
       }
     }
 
-    const DEFAULT_TAB_ORDER = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "wb", "wbfbs", "wbsupply", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
+    const DEFAULT_TAB_ORDER = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "ozontimer", "wb", "wbfbs", "wbsupply", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
     const TAB_LABELS = {
       hours: "Часы",
       activity: "Активность",
@@ -8066,6 +8503,7 @@
       ozonfbo: "Отгрузки ФБО Озон",
       ozonfbofilters: "Поставки ФБО с фильтрами",
       ozonstocks: "Остатки по складам Озон",
+      ozontimer: "Таймер акций Озон",
       wb: "WB",
       wbfbs: "Поставки ФБС WB",
       wbsupply: "Расчёт поставки ВБ",
@@ -8317,6 +8755,11 @@
       if (name === "ozonstocks") {
         ozonstocksLoaded = false;
       }
+      if (name === "ozontimer") {
+        ozontimerLoaded = false;
+        await loadOzonTimerBoard();
+        return;
+      }
       if (name === "ozonfbofilters") {
         ozonfbofiltersLoaded = false;
         await loadOzonFboFiltersReport();
@@ -8470,6 +8913,7 @@
       document.getElementById("tab-ozonfbo").hidden = name !== "ozonfbo";
       document.getElementById("tab-ozonfbofilters").hidden = name !== "ozonfbofilters";
       document.getElementById("tab-ozonstocks").hidden = name !== "ozonstocks";
+      document.getElementById("tab-ozontimer").hidden = name !== "ozontimer";
       document.getElementById("tab-wb").hidden = name !== "wb";
       document.getElementById("tab-wbfbs").hidden = name !== "wbfbs";
       document.getElementById("tab-debtors").hidden = name !== "debtors";
@@ -8494,7 +8938,7 @@
       if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
       document.body.classList.toggle(
         "wide-report",
-        name === "plan" || name === "budget" || name === "ozondrr" || name === "ozonfbs" || name === "ozonfbo" || name === "ozonfbofilters" || name === "ozonstocks" || name === "units" || name === "wb" || name === "wbfbs" || name === "wbsupply" || name === "debtors" || name === "mbalance" || name === "clientpay" || name === "purchaseforecast" || name === "clientquality" || name === "clientqualitytv" || name === "seo" || name === "seoqueries" || name === "seoproducts" || name === "seopositions"
+        name === "plan" || name === "budget" || name === "ozondrr" || name === "ozonfbs" || name === "ozonfbo" || name === "ozonfbofilters" || name === "ozonstocks" || name === "ozontimer" || name === "units" || name === "wb" || name === "wbfbs" || name === "wbsupply" || name === "debtors" || name === "mbalance" || name === "clientpay" || name === "purchaseforecast" || name === "clientquality" || name === "clientqualitytv" || name === "seo" || name === "seoqueries" || name === "seoproducts" || name === "seopositions"
       );
       document.body.classList.remove("wide-plan");
       if (name === "settings") loadSettingsTabOrder();
@@ -8504,6 +8948,7 @@
       if (name === "ozonstocks") {
         initOzonStocksDay();
       }
+      if (name === "ozontimer") loadOzonTimerBoard();
       if (name === "wbfbs") loadWbFbsSupplies();
       if (name === "clientpay") loadClientPayBankDate();
       if (name === "wbsupply") initWbSupplyTab();
@@ -8754,6 +9199,7 @@
         ["ozonfbo", "Отгрузки ФБО Озон"],
         ["ozonfbofilters", "Поставки ФБО с фильтрами"],
         ["ozonstocks", "Остатки по складам Озон"],
+        ["ozontimer", "Таймер акций Озон"],
         ["wb", "WB"],
         ["wbfbs", "Поставки ФБС WB"],
         ["wbsupply", "Расчёт поставки ВБ"],
@@ -9350,6 +9796,7 @@
               ozonfbo: document.getElementById("new-ozonfbo").checked,
               ozonfbofilters: document.getElementById("new-ozonfbofilters").checked,
               ozonstocks: document.getElementById("new-ozonstocks").checked,
+              ozontimer: document.getElementById("new-ozontimer").checked,
               wb: document.getElementById("new-wb").checked,
               wbfbs: document.getElementById("new-wbfbs").checked,
               debtors: document.getElementById("new-debtors").checked,

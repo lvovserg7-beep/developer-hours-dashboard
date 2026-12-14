@@ -21,6 +21,18 @@ import {
   shouldTakeScheduledSnapshot,
   moscowDateKey,
 } from "./lib/load-ozon-stocks.mjs";
+import {
+  refreshOzonTimerBoard,
+  getOzonTimerProgress,
+  runOzonActionTimer,
+  checkOzonTimerKey,
+  loadOzonTimerSettings,
+  saveOzonTimerSettings,
+  validateUntilDate,
+  moscowTodayPlusDays,
+  startOzonActionTimerLoop,
+  isOzonTimerRunning,
+} from "./lib/load-ozon-action-timer.mjs";
 import { loadWbProfit, defaultWbRange } from "./lib/load-wb.mjs";
 import { loadWbFbsSuppliesReport, getWbFbsSupplyQr, deliverWbFbsSupplyAndQr } from "./lib/load-wb-fbs-supplies.mjs";
 import { loadDebtors } from "./lib/load-debtors.mjs";
@@ -1114,6 +1126,128 @@ const server = createServer(async (req, res) => {
       }
     }
 
+    if (path === "/api/ozontimer") {
+      if (req.method !== "GET") return json(res, 405, { error: "Метод не поддерживается" });
+      if (!userHasTab(user, "ozontimer")) {
+        return json(res, 403, { error: "Нет доступа к вкладке «Таймер акций Озон»." });
+      }
+      const force = url.searchParams.get("refresh") === "1";
+      try {
+        const data = await refreshOzonTimerBoard({ force });
+        return json(res, 200, { ...data, admin: !!user.admin });
+      } catch (err) {
+        const msg = String(err.message || err);
+        console.error(err);
+        return json(res, /настроен/i.test(msg) ? 400 : 502, { error: msg });
+      }
+    }
+
+    if (path === "/api/ozontimer/state") {
+      if (req.method !== "GET") return json(res, 405, { error: "Метод не поддерживается" });
+      if (!userHasTab(user, "ozontimer")) {
+        return json(res, 403, { error: "Нет доступа к вкладке «Таймер акций Озон»." });
+      }
+      return json(res, 200, getOzonTimerProgress());
+    }
+
+    if (path === "/api/ozontimer/run") {
+      if (req.method !== "POST") return json(res, 405, { error: "Метод не поддерживается" });
+      if (!user.admin) return json(res, 403, { error: "Только администратор может запускать продление." });
+      if (!userHasTab(user, "ozontimer")) {
+        return json(res, 403, { error: "Нет доступа к вкладке «Таймер акций Озон»." });
+      }
+      if (isOzonTimerRunning()) {
+        return json(res, 409, { error: "Уже выполняется другой запуск таймера акций Ozon" });
+      }
+      try {
+        const body = await readJson(req);
+        if (body?.mode === "pilot") {
+          const untilDate = String(body.untilDate || moscowTodayPlusDays(30));
+          const check = validateUntilDate(untilDate);
+          if (!check.ok) return json(res, 400, { error: check.error });
+          // Запуск в фоне — клиент опрашивает /state
+          runOzonActionTimer({
+            type: "pilot",
+            initiator: user.login || "admin",
+            untilDate,
+            productIds: Array.isArray(body.productIds) ? body.productIds : [],
+          }).catch((err) => console.warn("Ozon timer pilot:", err.message || err));
+          return json(res, 202, { accepted: true, mode: "pilot" });
+        }
+        const productIds = Array.isArray(body?.productIds) ? body.productIds.map(String) : [];
+        if (!productIds.length) return json(res, 400, { error: "Не отмечено ни одного товара" });
+        const untilDate = String(body?.untilDate || "");
+        const check = validateUntilDate(untilDate);
+        if (!check.ok) return json(res, 400, { error: check.error });
+        runOzonActionTimer({
+          type: "manual",
+          initiator: user.login || "admin",
+          productIds,
+          untilDate,
+        }).catch((err) => console.warn("Ozon timer manual:", err.message || err));
+        return json(res, 202, { accepted: true, count: productIds.length });
+      } catch (err) {
+        const msg = String(err.message || err);
+        const status = err.status === 400 ? 400 : err.status === 409 ? 409 : 502;
+        return json(res, status, { error: msg });
+      }
+    }
+
+    if (path === "/api/ozontimer/check") {
+      if (req.method !== "POST") return json(res, 405, { error: "Метод не поддерживается" });
+      if (!user.admin) return json(res, 403, { error: "Только администратор." });
+      if (!userHasTab(user, "ozontimer")) {
+        return json(res, 403, { error: "Нет доступа к вкладке «Таймер акций Озон»." });
+      }
+      try {
+        const body = await readJson(req);
+        if (body?.what !== "key") return json(res, 400, { error: "Ожидалось {what:\"key\"}" });
+        const key = await checkOzonTimerKey();
+        return json(res, 200, {
+          configured: key.configured,
+          hasAdmin: key.hasAdmin,
+          expiresAt: key.expiresAt,
+          expiresAtMsk: key.expiresAt
+            ? new Intl.DateTimeFormat("ru-RU", {
+                timeZone: "Europe/Moscow",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              })
+                .format(new Date(key.expiresAt))
+                .replace(",", "")
+            : "",
+          roles: key.roles,
+          warning: key.warning || null,
+        });
+      } catch (err) {
+        return json(res, 502, { error: String(err.message || err) });
+      }
+    }
+
+    if (path === "/api/ozontimer/settings") {
+      if (!user.admin) return json(res, 403, { error: "Только администратор." });
+      if (!userHasTab(user, "ozontimer")) {
+        return json(res, 403, { error: "Нет доступа к вкладке «Таймер акций Озон»." });
+      }
+      if (req.method === "GET") {
+        return json(res, 200, loadOzonTimerSettings());
+      }
+      if (req.method === "POST") {
+        try {
+          const body = await readJson(req);
+          const saved = saveOzonTimerSettings(body || {});
+          return json(res, 200, saved);
+        } catch (err) {
+          return json(res, 400, { error: String(err.message || err) });
+        }
+      }
+      return json(res, 405, { error: "Метод не поддерживается" });
+    }
+
     if (path === "/api/wb") {
       if (req.method !== "GET") return json(res, 405, { error: "Метод не поддерживается" });
       if (!userHasTab(user, "wb")) {
@@ -1534,6 +1668,7 @@ server.listen(PORT, "0.0.0.0", () => {
   startHoursRefreshLoop();
   startSeoRefreshLoop();
   startOzonStocksSnapshotLoop();
+  startOzonActionTimerLoop();
   // Откладываем trailing, чтобы порт уже отвечал, даже если SEO ещё идёт.
   setTimeout(() => {
     runAllTrailingCacheRefresh("startup").catch((err) =>
