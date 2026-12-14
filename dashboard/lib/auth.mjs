@@ -8,7 +8,7 @@ const USERS_FILE = join(root, "users.json");
 const USERS_TMP = join(root, "users.json.tmp");
 const COOKIE = "dash_session";
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
-const TABS = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "wb", "wbfbs", "wbsupply", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
+const TABS = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "ozontimer", "wb", "wbfbs", "wbsupply", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
 
 const TAB_LABELS = {
   hours: "Часы",
@@ -25,6 +25,7 @@ const TAB_LABELS = {
   ozonfbo: "Отгрузки ФБО Озон",
   ozonfbofilters: "Поставки ФБО с фильтрами",
   ozonstocks: "Остатки по складам Озон",
+  ozontimer: "Таймер акций Озон",
   wb: "WB рентабельность",
   wbfbs: "Поставки ФБС WB",
   wbsupply: "Расчёт поставки ВБ",
@@ -202,6 +203,7 @@ export function ensureAuthReady() {
           ozonfbo: true,
           ozonfbofilters: true,
           ozonstocks: true,
+          ozontimer: true,
           wb: true,
           wbfbs: true,
           wbsupply: true,
@@ -243,6 +245,11 @@ export function ensureAuthReady() {
     }
     if (user.tabs.ozonstocks == null) {
       user.tabs.ozonstocks = !!(user.tabs.ozonfbo || user.tabs.ozonfbs || user.tabs.ozondrr || user.tabs.ozon);
+      changed = true;
+    }
+    if (user.tabs.ozontimer == null) {
+      // Новая доска: админам сразу, остальным — вручную.
+      user.tabs.ozontimer = !!user.admin;
       changed = true;
     }
     if (user.tabs.wbfbs == null) {
