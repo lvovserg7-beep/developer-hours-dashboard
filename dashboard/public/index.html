@@ -10137,8 +10137,18 @@
       return true;
     }
 
+    function compactExportNumber(text) {
+      const raw = String(text ?? "").trim();
+      if (!raw) return raw;
+      // «6 361» / «4 377,5» → «6361» / «4377,5», чтобы в Excel не чистить пробелы.
+      if (/^[-+]?\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[.,]\d+)?$/.test(raw)) {
+        return raw.replace(/[\s\u00a0\u202f]/g, "");
+      }
+      return raw;
+    }
+
     function cellText(el) {
-      return String(el?.innerText || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+      return compactExportNumber(String(el?.innerText || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim());
     }
 
     function tableToRows(table) {
@@ -10372,21 +10382,26 @@
     }
 
     function excelTypeAndValue(value) {
-      const raw = String(value ?? "").trim();
+      const raw = compactExportNumber(String(value ?? "").trim());
       const num = raw.replace(/\s/g, "").replace(",", ".");
       if (raw && /^-?\d+(\.\d+)?$/.test(num) && num.length < 16 && !raw.includes("%")) {
-        return { type: "Number", value: num };
+        return { type: "Number", value: num, format: num.includes(".") ? "0.########" : "0" };
       }
       return { type: "String", value: raw };
     }
 
     function excelCell(value) {
       const parsed = excelTypeAndValue(value);
-      return `<Cell><Data ss:Type="${parsed.type}">${xmlEsc(parsed.value)}</Data></Cell>`;
+      const fmt = parsed.format ? ` ss:StyleID="n${parsed.format === "0" ? "0" : "1"}"` : "";
+      return `<Cell${fmt}><Data ss:Type="${parsed.type}">${xmlEsc(parsed.value)}</Data></Cell>`;
     }
 
     function excelStyleBook() {
-      const list = ['<Style ss:ID="Default"><Alignment ss:Vertical="Center"/><Font ss:FontName="Segoe UI" ss:Size="10"/></Style>'];
+      const list = [
+        '<Style ss:ID="Default"><Alignment ss:Vertical="Center"/><Font ss:FontName="Segoe UI" ss:Size="10"/></Style>',
+        '<Style ss:ID="n0"><NumberFormat ss:Format="0"/></Style>',
+        '<Style ss:ID="n1"><NumberFormat ss:Format="0.########"/></Style>',
+      ];
       const seen = new Map();
       const add = (key, inner) => {
         if (seen.has(key)) return seen.get(key);
@@ -10403,11 +10418,12 @@
           const bold = opts.bold ? 1 : 0;
           const size = opts.size || 10;
           const wrap = opts.wrap ? 1 : 0;
-          const key = [fill, color, align, bold, size, wrap].join("|");
+          const key = [fill, color, align, bold, size, wrap, opts.numFormat || ""].join("|");
           let inner = `<Alignment ss:Vertical="Center" ss:Horizontal="${align}"${wrap ? ' ss:WrapText="1"' : ""}/>`;
           inner += `<Font ss:FontName="Segoe UI" ss:Size="${size}" ss:Bold="${bold}"${color ? ` ss:Color="${color}"` : ""}/>`;
           if (fill) inner += `<Interior ss:Color="${fill}" ss:Pattern="Solid"/>`;
           inner += `<Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#DDD9D0"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#DDD9D0"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#DDD9D0"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#DDD9D0"/></Borders>`;
+          if (opts.numFormat) inner += `<NumberFormat ss:Format="${opts.numFormat}"/>`;
           return add(key, inner);
         },
         xml() { return list.join(""); },
@@ -10425,6 +10441,7 @@
         bold: spec.bold,
         size: spec.size,
         wrap: spec.wrap,
+        numFormat: parsed.format,
       });
       const merge = spec.mergeAcross ? ` ss:MergeAcross="${spec.mergeAcross}"` : "";
       const index = spec.index ? ` ss:Index="${spec.index}"` : "";
@@ -11027,7 +11044,15 @@ ${body}
 
       const innerW = pageW - margin * 2;
       for (const sheet of sheets) {
-        const rows = (sheet.rows || []).filter((row) => Array.isArray(row) && row.length);
+        const rows = (sheet.rows || [])
+          .map((row) => {
+            if (Array.isArray(row)) return row.map((cell) => compactExportNumber(cell));
+            if (row && Array.isArray(row.cells)) {
+              return row.cells.map((cell) => compactExportNumber(cell && typeof cell === "object" ? cell.v : cell));
+            }
+            return [];
+          })
+          .filter((row) => row.length);
         if (!rows.length) continue;
         ctx.font = "bold 12px Segoe UI, system-ui, sans-serif";
         ctx.fillStyle = "#1c1b18";

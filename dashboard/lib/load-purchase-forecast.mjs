@@ -202,6 +202,104 @@ async function loadMainKitLines(ownerKeys) {
   return byOwner;
 }
 
+/** Подтянуть основные комплектации изделий и всех вложенных полуфабрикатов. */
+async function loadKitsDeep(rootKeys, existing = new Map()) {
+  const byOwner = existing;
+  const pending = [...new Set((rootKeys || []).filter(Boolean))];
+  const seen = new Set(byOwner.keys());
+  while (pending.length) {
+    const batch = [];
+    while (pending.length && batch.length < 20) {
+      const key = pending.pop();
+      if (!key || seen.has(key) || key === EMPTY_GUID) continue;
+      seen.add(key);
+      batch.push(key);
+    }
+    if (!batch.length) break;
+    const loaded = await loadMainKitLines(batch);
+    for (const [owner, kit] of loaded) {
+      byOwner.set(owner, kit);
+      for (const line of kit.lines || []) {
+        if (line.ref && !seen.has(line.ref)) pending.push(line.ref);
+      }
+    }
+  }
+  return byOwner;
+}
+
+/**
+ * Разузлование до листьев: полуфабрикат с основной комплектацией дальше раскладывается.
+ * Остаток и заказы полуфабриката уменьшают количество, которое нужно собрать из составляющих.
+ * @param {Array<{ ref: string, qtyForCalc: number, dailyRate: number }>} products
+ * @param {Map<string, { lines: Array<{ ref: string, qty: number }> }>} kits
+ * @param {Map<string, number>} stockMap
+ * @param {Map<string, number>} orderMap
+ */
+export function explodePurchaseComponents(products, kits, stockMap = new Map(), orderMap = new Map()) {
+  /** @type {Map<string, { need: number, daily: number }>} */
+  const leaves = new Map();
+  const warnings = [];
+  const queue = [];
+
+  for (const product of products || []) {
+    const kit = kits.get(product.ref);
+    if (!kit?.lines?.length) continue;
+    for (const line of kit.lines) {
+      if (!line?.ref) continue;
+      queue.push({
+        ref: line.ref,
+        need: num(product.qtyForCalc) * num(line.qty),
+        daily: num(product.dailyRate) * num(line.qty),
+        stack: [product.ref],
+      });
+    }
+  }
+
+  const addLeaf = (item) => {
+    const cur = leaves.get(item.ref) || { need: 0, daily: 0 };
+    cur.need += item.need;
+    cur.daily = Math.max(cur.daily, item.daily);
+    leaves.set(item.ref, cur);
+  };
+
+  while (queue.length) {
+    const item = queue.shift();
+    if (item.stack.includes(item.ref)) {
+      warnings.push(`Цикл комплектации, позиция оставлена как комплектующее`);
+      addLeaf(item);
+      continue;
+    }
+    if (item.stack.length > 12) {
+      warnings.push(`Слишком глубокая комплектация, позиция оставлена как комплектующее`);
+      addLeaf(item);
+      continue;
+    }
+    const kit = kits.get(item.ref);
+    if (kit?.lines?.length) {
+      let remaining = item.need;
+      if (item.need > 0) {
+        remaining = item.need - num(stockMap.get(item.ref)) - num(orderMap.get(item.ref));
+      }
+      if (remaining === 0) continue;
+      const scale = item.need > 0 ? Math.max(0, remaining) / item.need : 1;
+      const nextStack = item.stack.concat(item.ref);
+      for (const line of kit.lines) {
+        if (!line?.ref) continue;
+        queue.push({
+          ref: line.ref,
+          need: remaining * num(line.qty),
+          daily: item.daily * num(line.qty) * scale,
+          stack: nextStack,
+        });
+      }
+      continue;
+    }
+    addLeaf(item);
+  }
+
+  return { leaves, warnings };
+}
+
 /**
  * Повторяет логику Alsn_ТекстыЗапросовУТ: Макет + Макет2.
  * @param {{ userId: string, horizon?: number, items?: Array<{article:string,dailyRate:number}>, orders?: Record<string, number>, persist?: boolean }} opts
@@ -256,19 +354,10 @@ export async function loadPurchaseForecast(opts = {}) {
     });
   }
 
-  const kits = await loadMainKitLines(products.map((p) => p.ref));
-  /** @type {Map<string, { need: number, daily: number }>} */
-  const componentAgg = new Map();
-  for (const product of products) {
-    const kit = kits.get(product.ref);
-    if (!kit) continue;
-    for (const line of kit.lines) {
-      const cur = componentAgg.get(line.ref) || { need: 0, daily: 0 };
-      cur.need += product.qtyForCalc * line.qty;
-      cur.daily = Math.max(cur.daily, product.dailyRate * line.qty);
-      componentAgg.set(line.ref, cur);
-    }
-  }
+  const kits = await loadKitsDeep(products.map((p) => p.ref));
+  const exploded = explodePurchaseComponents(products, kits, stockMap, orderMap);
+  const componentAgg = exploded.leaves;
+  warnings.push(...exploded.warnings);
 
   const componentRefs = [...componentAgg.keys()];
   const names = await resolveByKeys(componentRefs);
@@ -328,7 +417,7 @@ export async function loadPurchaseForecast(opts = {}) {
       generatedAt: new Date().toISOString(),
     },
     note:
-      "База ecotidy. Таблица 1: суточный расход × горизонт − остаток. Таблица 2: разузлование основного варианта комплектации, остатки и заказы поставщикам.",
+      "База ecotidy. Таблица 1: суточный расход × горизонт − остаток. Таблица 2: разузлование основного варианта комплектации до составляющих (полуфабрикаты раскрываются дальше), остатки и заказы поставщикам.",
   };
 }
 
