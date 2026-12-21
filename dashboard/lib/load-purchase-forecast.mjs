@@ -166,15 +166,21 @@ async function resolveByKeys(ids) {
 }
 
 async function loadBalanceMap(register, field) {
-  const rows = await odataAllPages(`${register}/Balance()?$format=json&$top=1000`, {
-    database: DATABASE,
-    maxPages: 100,
-  });
+  // 1С при $top=1000 отдаёт первую страницу и не возвращает nextLink.
+  // Без $skip часть номенклатуры (в т.ч. эфирные масла) пропадает, остаток становится 0.
   const map = new Map();
-  for (const row of rows) {
-    const key = row.Номенклатура_Key;
-    if (!key || key === EMPTY_GUID) continue;
-    map.set(key, (map.get(key) || 0) + num(row[field]));
+  const pageSize = 1000;
+  for (let page = 0, skip = 0; page < 200; page += 1, skip += pageSize) {
+    const rows = await odataAllPages(
+      `${register}/Balance()?$format=json&$top=${pageSize}&$skip=${skip}`,
+      { database: DATABASE, maxPages: 1 }
+    );
+    for (const row of rows) {
+      const key = row.Номенклатура_Key;
+      if (!key || key === EMPTY_GUID) continue;
+      map.set(key, (map.get(key) || 0) + num(row[field]));
+    }
+    if (rows.length < pageSize) break;
   }
   return map;
 }
