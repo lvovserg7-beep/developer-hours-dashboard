@@ -65,6 +65,22 @@ test("если полуфабриката хватает на складе, со
   assert.equal(leaves.size, 0);
 });
 
+test("флаг игнора остатка полуфабриката считает полную потребность составляющих", () => {
+  const kits = new Map([
+    ["set", { lines: [{ ref: "semi", qty: 1 }] }],
+    ["semi", { lines: [{ ref: "herb", qty: 4 }] }],
+  ]);
+  const { leaves } = explodePurchaseComponents(
+    [{ ref: "set", qtyForCalc: 5, dailyRate: 1 }],
+    kits,
+    new Map([["semi", 5]]),
+    new Map(),
+    { ignoreSemiStock: true }
+  );
+  assert.equal(leaves.get("herb").need, 20);
+  assert.equal(leaves.has("semi"), false);
+});
+
 test("цикл комплектации не зацикливает расчёт", () => {
   const kits = new Map([
     ["a", { lines: [{ ref: "b", qty: 1 }] }],

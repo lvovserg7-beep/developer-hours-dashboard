@@ -63,7 +63,8 @@ function normalizeSettings(raw, fallback) {
       orders[article] = num(value);
     }
   }
-  return { horizon, items, orders };
+  const ignoreReadyStock = raw?.ignoreReadyStock === true || raw?.ignoreReadyStock === "true" || raw?.ignoreReadyStock === 1;
+  return { horizon, items, orders, ignoreReadyStock };
 }
 
 export function defaultPurchaseForecastSettings() {
@@ -71,6 +72,7 @@ export function defaultPurchaseForecastSettings() {
     horizon: 10,
     items: [],
     orders: {},
+    ignoreReadyStock: false,
   };
 }
 
@@ -234,8 +236,10 @@ async function loadKitsDeep(rootKeys, existing = new Map()) {
  * @param {Map<string, { lines: Array<{ ref: string, qty: number }> }>} kits
  * @param {Map<string, number>} stockMap
  * @param {Map<string, number>} orderMap
+ * @param {{ ignoreSemiStock?: boolean }} [opts]
  */
-export function explodePurchaseComponents(products, kits, stockMap = new Map(), orderMap = new Map()) {
+export function explodePurchaseComponents(products, kits, stockMap = new Map(), orderMap = new Map(), opts = {}) {
+  const ignoreSemiStock = opts.ignoreSemiStock === true;
   /** @type {Map<string, { need: number, daily: number }>} */
   const leaves = new Map();
   const warnings = [];
@@ -278,7 +282,8 @@ export function explodePurchaseComponents(products, kits, stockMap = new Map(), 
     if (kit?.lines?.length) {
       let remaining = item.need;
       if (item.need > 0) {
-        remaining = item.need - num(stockMap.get(item.ref)) - num(orderMap.get(item.ref));
+        remaining = item.need - num(orderMap.get(item.ref));
+        if (!ignoreSemiStock) remaining -= num(stockMap.get(item.ref));
       }
       if (remaining === 0) continue;
       const scale = item.need > 0 ? Math.max(0, remaining) / item.need : 1;
@@ -302,7 +307,7 @@ export function explodePurchaseComponents(products, kits, stockMap = new Map(), 
 
 /**
  * Повторяет логику Alsn_ТекстыЗапросовУТ: Макет + Макет2.
- * @param {{ userId: string, horizon?: number, items?: Array<{article:string,dailyRate:number}>, orders?: Record<string, number>, persist?: boolean }} opts
+ * @param {{ userId: string, horizon?: number, items?: Array<{article:string,dailyRate:number}>, orders?: Record<string, number>, persist?: boolean, ignoreReadyStock?: boolean }} opts
  */
 export async function loadPurchaseForecast(opts = {}) {
   const userId = opts.userId;
@@ -310,9 +315,17 @@ export async function loadPurchaseForecast(opts = {}) {
   const horizon = Math.max(0, num(opts.horizon ?? saved.horizon ?? 10));
   const itemsInput = Array.isArray(opts.items) ? opts.items : saved.items;
   const ordersInput = opts.orders && typeof opts.orders === "object" ? opts.orders : saved.orders || {};
+  const ignoreReadyStock =
+    opts.ignoreReadyStock === true ||
+    (opts.ignoreReadyStock == null && saved.ignoreReadyStock === true);
 
   if (opts.persist) {
-    savePurchaseForecastSettings(userId, { horizon, items: itemsInput, orders: ordersInput });
+    savePurchaseForecastSettings(userId, {
+      horizon,
+      items: itemsInput,
+      orders: ordersInput,
+      ignoreReadyStock,
+    });
   }
 
   const normalizedItems = itemsInput
@@ -340,7 +353,9 @@ export async function loadPurchaseForecast(opts = {}) {
     // В макете 1 ЗаказаноОстаток принудительно 0 (СУММА(0)).
     const orderedInMaket1 = 0;
     const required = round2(row.dailyRate * horizon);
-    const qtyForCalc = round2(required - stock + orderedInMaket1);
+    const qtyForCalc = ignoreReadyStock
+      ? required
+      : round2(required - stock + orderedInMaket1);
     products.push({
       ref: nom.Ref_Key,
       article: nom.Артикул || row.article,
@@ -355,7 +370,9 @@ export async function loadPurchaseForecast(opts = {}) {
   }
 
   const kits = await loadKitsDeep(products.map((p) => p.ref));
-  const exploded = explodePurchaseComponents(products, kits, stockMap, orderMap);
+  const exploded = explodePurchaseComponents(products, kits, stockMap, orderMap, {
+    ignoreSemiStock: ignoreReadyStock,
+  });
   const componentAgg = exploded.leaves;
   warnings.push(...exploded.warnings);
 
@@ -399,6 +416,7 @@ export async function loadPurchaseForecast(opts = {}) {
     database: DATABASE,
     organization: "ПЕРВЫЙ ИНТЕГРАТОР ООО",
     horizon,
+    ignoreReadyStock,
     items: normalizedItems.map((row) => ({
       article: row.article,
       dailyRate: round2(row.dailyRate),
@@ -416,8 +434,9 @@ export async function loadPurchaseForecast(opts = {}) {
       orderRows: orderMap.size,
       generatedAt: new Date().toISOString(),
     },
-    note:
-      "База ecotidy. Таблица 1: суточный расход × горизонт − остаток. Таблица 2: разузлование основного варианта комплектации до составляющих (полуфабрикаты раскрываются дальше), остатки и заказы поставщикам.",
+    note: ignoreReadyStock
+      ? "База ecotidy. Остатки готовой продукции и полуфабрикатов не вычитаются: считается только потребность. Остатки комплектующих по-прежнему уменьшают «К заказу»."
+      : "База ecotidy. Таблица 1: суточный расход × горизонт − остаток. Таблица 2: разузлование основного варианта комплектации до составляющих (полуфабрикаты раскрываются дальше), остатки и заказы поставщикам.",
   };
 }
 
