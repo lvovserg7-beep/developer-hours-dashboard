@@ -1362,6 +1362,7 @@ const server = createServer(async (req, res) => {
             items: body?.items,
             orders: body?.orders,
             persist: body?.persist !== false,
+            ignoreReadyStock: body?.ignoreReadyStock,
           });
           return json(res, 200, data);
         } catch (err) {

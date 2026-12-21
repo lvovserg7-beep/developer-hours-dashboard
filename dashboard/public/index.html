@@ -2825,10 +2825,20 @@
         <h2 class="tab-intro">Прогноз закупок</h2>
         <p class="lead tab-intro">Обработка 1С для базы ecotidy (Первый интегратор): суточный расход готовых изделий × горизонт, затем разузлование основного варианта комплектации. Excel списка — по артикулам.</p>
         <form class="pnl-toolbar" id="purchaseforecast-form">
+          <style>
+            #purchaseforecast-form label[for="purchaseforecast-ignore-stock"] {
+              display: flex; gap: 8px; align-items: center; max-width: 340px;
+              font-size: 13px; line-height: 1.3; color: var(--ink);
+            }
+          </style>
           <div>
             <label for="purchaseforecast-horizon">Горизонт планирования</label>
             <input id="purchaseforecast-horizon" type="number" min="0" step="1" value="10" required>
           </div>
+          <label class="wsp-check" for="purchaseforecast-ignore-stock" title="Не вычитать остатки готовых изделий и полуфабрикатов — считать только потребность">
+            <input id="purchaseforecast-ignore-stock" type="checkbox">
+            Игнорировать остатки готовой продукции и полуфабрикатов
+          </label>
           <button type="submit" id="purchaseforecast-run">Сформировать</button>
         </form>
         <div id="purchaseforecast-err" class="err" hidden></div>
@@ -6693,7 +6703,8 @@
         }))
         .filter((row) => row.article);
       const orders = collectPurchaseForecastOrdersFromDom();
-      return { horizon, items, orders };
+      const ignoreReadyStock = !!document.getElementById("purchaseforecast-ignore-stock")?.checked;
+      return { horizon, items, orders, ignoreReadyStock };
     }
 
     async function savePurchaseForecastSettingsNow() {
@@ -6724,6 +6735,8 @@
         const settings = data.settings || {};
         const horizonEl = document.getElementById("purchaseforecast-horizon");
         if (horizonEl) horizonEl.value = String(settings.horizon ?? 10);
+        const ignoreEl = document.getElementById("purchaseforecast-ignore-stock");
+        if (ignoreEl) ignoreEl.checked = settings.ignoreReadyStock === true;
         purchaseforecastItems = Array.isArray(settings.items)
           ? settings.items.map((row) => ({
               article: String(row.article || "").trim(),
@@ -6744,7 +6757,10 @@
 
     async function loadPurchaseForecastReport() {
       if (USER.tabs?.purchaseforecast === false || purchaseforecastInflight) return;
+      const ignoreReadyStock = !!document.getElementById("purchaseforecast-ignore-stock")?.checked;
       await initPurchaseForecastTab();
+      const ignoreEl = document.getElementById("purchaseforecast-ignore-stock");
+      if (ignoreEl) ignoreEl.checked = ignoreReadyStock;
       purchaseforecastInflight = true;
       const btn = document.getElementById("purchaseforecast-run");
       if (btn) btn.disabled = true;
@@ -6763,7 +6779,7 @@
         const report = await api("/api/purchaseforecast", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ horizon, items, orders, persist: true }),
+          body: JSON.stringify({ horizon, items, orders, persist: true, ignoreReadyStock }),
         });
         if (Array.isArray(report.items)) {
           purchaseforecastItems = report.items.map((row) => ({
@@ -11439,6 +11455,13 @@ ${body}
     });
     document.getElementById("purchaseforecast-horizon")?.addEventListener("change", () => {
       schedulePurchaseForecastSave();
+    });
+    document.getElementById("purchaseforecast-ignore-stock")?.addEventListener("change", () => {
+      schedulePurchaseForecastSave();
+      if (purchaseforecastLoaded) {
+        purchaseforecastLoaded = false;
+        loadPurchaseForecastReport();
+      }
     });
     document.getElementById("purchaseforecast-add")?.addEventListener("click", () => {
       openPurchaseForecastNomenPicker();
