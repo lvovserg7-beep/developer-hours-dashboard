@@ -131,21 +131,34 @@ export function savePurchaseForecastSettings(userId, next) {
   return payload;
 }
 
+async function findNomenclatureByArticle(article) {
+  const key = normalizeArticle(article);
+  if (!key) return null;
+  const safe = key.replace(/'/g, "''");
+  const exact = await odataAllPages(
+    `Catalog_Номенклатура?$format=json&$filter=Артикул eq '${safe}' and DeletionMark eq false and IsFolder eq false&$select=Ref_Key,Description,Артикул,Code&$top=5`,
+    { database: DATABASE, maxPages: 1 }
+  );
+  if (exact.length) return exact[0];
+  // В 1С артикул иногда записан с пробелом по краям: точное eq после trim не находит карточку.
+  const loose = await odataAllPages(
+    `Catalog_Номенклатура?$format=json&$filter=substringof('${safe}', Артикул) and DeletionMark eq false and IsFolder eq false&$select=Ref_Key,Description,Артикул,Code&$top=20`,
+    { database: DATABASE, maxPages: 1 }
+  );
+  return loose.find((row) => normalizeArticle(row.Артикул) === key) || null;
+}
+
 async function resolveByArticles(articles) {
   const map = new Map();
   const missing = [];
   const unique = [...new Set(articles.map(normalizeArticle).filter(Boolean))];
   for (const article of unique) {
-    const filter = `Артикул eq '${article.replace(/'/g, "''")}' and DeletionMark eq false and IsFolder eq false`;
-    const rows = await odataAllPages(
-      `Catalog_Номенклатура?$format=json&$filter=${filter}&$select=Ref_Key,Description,Артикул,Code&$top=5`,
-      { database: DATABASE, maxPages: 1 }
-    );
-    if (!rows.length) {
+    const row = await findNomenclatureByArticle(article);
+    if (!row) {
       missing.push(article);
       continue;
     }
-    map.set(article, rows[0]);
+    map.set(article, row);
   }
   return { map, missing };
 }
@@ -447,14 +460,7 @@ export async function loadPurchaseForecast(opts = {}) {
 }
 
 export async function lookupNomenclatureByArticle(article) {
-  const key = normalizeArticle(article);
-  if (!key) return null;
-  const filter = `Артикул eq '${key.replace(/'/g, "''")}' and DeletionMark eq false and IsFolder eq false`;
-  const rows = await odataAllPages(
-    `Catalog_Номенклатура?$format=json&$filter=${filter}&$select=Ref_Key,Description,Артикул,Code&$top=3`,
-    { database: DATABASE, maxPages: 1 }
-  );
-  return rows[0] || null;
+  return findNomenclatureByArticle(article);
 }
 
 /**
