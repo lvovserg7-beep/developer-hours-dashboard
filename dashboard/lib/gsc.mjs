@@ -59,6 +59,10 @@ function loadServiceAccount() {
 
 let cachedToken = { accessToken: "", exp: 0 };
 
+export function resetGscAuthCache() {
+  cachedToken = { accessToken: "", exp: 0 };
+}
+
 async function getAccessToken() {
   const now = Math.floor(Date.now() / 1000);
   if (cachedToken.accessToken && cachedToken.exp > now + 60) return cachedToken.accessToken;

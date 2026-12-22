@@ -35,6 +35,10 @@ import {
 } from "./lib/load-ozon-action-timer.mjs";
 import { loadWbProfit, defaultWbRange } from "./lib/load-wb.mjs";
 import { loadWbFbsSuppliesReport, getWbFbsSupplyQr, deliverWbFbsSupplyAndQr } from "./lib/load-wb-fbs-supplies.mjs";
+import { loadDirectReport, defaultDirectRange } from "./lib/load-direct.mjs";
+import { listAdminKeys, saveAdminKeys } from "./lib/admin-keys.mjs";
+import { keysLockStatus, keysUnlocked, lockKeys, setupKeysPassword, unlockKeys } from "./lib/keys-lock.mjs";
+import { resetGscAuthCache } from "./lib/gsc.mjs";
 import { loadDebtors } from "./lib/load-debtors.mjs";
 import { loadMBalance } from "./lib/load-mbalance.mjs";
 import { loadClientPayments } from "./lib/load-client-payments.mjs";
@@ -763,6 +767,8 @@ const server = createServer(async (req, res) => {
     }
 
     if (path === "/api/logout" && req.method === "POST") {
+      const leaving = currentUser(req);
+      if (leaving) lockKeys(leaving.id);
       return json(res, 200, { ok: true }, { "Set-Cookie": sessionCookie("", true) });
     }
 
@@ -866,6 +872,48 @@ const server = createServer(async (req, res) => {
           const msg = String(err.message || err);
           console.error("[update]", msg);
           return json(res, 400, { error: msg });
+        }
+      }
+      return json(res, 405, { error: "Метод не поддерживается" });
+    }
+
+    if (path === "/api/admin/keys" || path === "/api/admin/keys/unlock" || path === "/api/admin/keys/setup" || path === "/api/admin/keys/lock") {
+      if (!user.admin) return json(res, 403, { error: "Нужны права администратора" });
+      const noStore = { "Cache-Control": "no-store" };
+      if (path === "/api/admin/keys/setup" && req.method === "POST") {
+        try {
+          const body = await readJson(req);
+          return json(res, 200, setupKeysPassword(user.id, body.password, body.repeat), noStore);
+        } catch (err) {
+          return json(res, 400, { error: String(err.message || err) }, noStore);
+        }
+      }
+      if (path === "/api/admin/keys/unlock" && req.method === "POST") {
+        try {
+          const body = await readJson(req);
+          unlockKeys(user.id, body.password);
+          return json(res, 200, { ...keysLockStatus(user.id), ...listAdminKeys({ reveal: true }) }, noStore);
+        } catch (err) {
+          return json(res, 400, { error: String(err.message || err) }, noStore);
+        }
+      }
+      if (path === "/api/admin/keys/lock" && req.method === "POST") {
+        lockKeys(user.id);
+        return json(res, 200, keysLockStatus(user.id), noStore);
+      }
+      if (path === "/api/admin/keys" && req.method === "GET") {
+        const unlocked = keysUnlocked(user.id);
+        return json(res, 200, { ...keysLockStatus(user.id), ...listAdminKeys({ reveal: unlocked }) }, noStore);
+      }
+      if (path === "/api/admin/keys" && (req.method === "PUT" || req.method === "POST")) {
+        if (!keysUnlocked(user.id)) return json(res, 403, { error: "Сначала введите пароль ключей" }, noStore);
+        try {
+          const body = await readJson(req);
+          const saved = saveAdminKeys(body);
+          resetGscAuthCache();
+          return json(res, 200, { ...saved, keys: { ...keysLockStatus(user.id), ...saved.keys } }, noStore);
+        } catch (err) {
+          return json(res, 400, { error: String(err.message || err) }, noStore);
         }
       }
       return json(res, 405, { error: "Метод не поддерживается" });
@@ -1246,6 +1294,24 @@ const server = createServer(async (req, res) => {
         }
       }
       return json(res, 405, { error: "Метод не поддерживается" });
+    }
+
+    if (path === "/api/direct") {
+      if (req.method !== "GET") return json(res, 405, { error: "Метод не поддерживается" });
+      if (!userHasTab(user, "direct")) {
+        return json(res, 403, { error: "Нет доступа к вкладке «Директ»." });
+      }
+      const range = defaultDirectRange();
+      const from = String(url.searchParams.get("from") || range.from);
+      const to = String(url.searchParams.get("to") || range.to);
+      try {
+        const data = await loadDirectReport(from, to);
+        return json(res, 200, data);
+      } catch (err) {
+        const msg = String(err.message || err);
+        console.error(err);
+        return json(res, /период|токен|Дата/i.test(msg) ? 400 : 502, { error: msg });
+      }
     }
 
     if (path === "/api/wb") {

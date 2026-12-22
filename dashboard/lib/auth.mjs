@@ -8,7 +8,7 @@ const USERS_FILE = join(root, "users.json");
 const USERS_TMP = join(root, "users.json.tmp");
 const COOKIE = "dash_session";
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
-const TABS = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "ozontimer", "wb", "wbfbs", "wbsupply", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
+const TABS = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "ozontimer", "wb", "wbfbs", "wbsupply", "direct", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
 
 const TAB_LABELS = {
   hours: "Часы",
@@ -29,6 +29,7 @@ const TAB_LABELS = {
   wb: "WB рентабельность",
   wbfbs: "Поставки ФБС WB",
   wbsupply: "Расчёт поставки ВБ",
+  direct: "Директ",
   debtors: "Задолженность клиентов",
   mbalance: "Управленческий баланс",
   clientpay: "Реестр оплат клиентов",
@@ -207,6 +208,7 @@ export function ensureAuthReady() {
           wb: true,
           wbfbs: true,
           wbsupply: true,
+          direct: true,
           debtors: true,
           mbalance: true,
           clientpay: true,
@@ -258,6 +260,10 @@ export function ensureAuthReady() {
     }
     if (user.tabs.wbsupply == null) {
       user.tabs.wbsupply = !!user.admin;
+      changed = true;
+    }
+    if (user.tabs.direct == null) {
+      user.tabs.direct = !!user.admin;
       changed = true;
     }
     if (user.tabs.purchaseforecast == null) {

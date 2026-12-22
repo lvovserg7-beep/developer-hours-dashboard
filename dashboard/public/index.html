@@ -196,6 +196,7 @@
     body.wide-report:not(.is-full) #tab-debtors .panel,
     body.wide-report:not(.is-full) #tab-mbalance .panel,
     body.wide-report:not(.is-full) #tab-clientpay .panel,
+    body.wide-report:not(.is-full) #tab-direct .panel,
     body.wide-report:not(.is-full) #tab-wbsupply .panel,
     body.wide-report:not(.is-full) #tab-purchaseforecast .panel {
       width: 100%;
@@ -1677,6 +1678,17 @@
       padding: 0;
     }
     .admin-users { display: flex; flex-direction: column; gap: 14px; }
+    #tab-direct tr.direct-ok td { background: #f6fef9; }
+    #tab-direct tr.direct-warn td { background: #fffcf5; }
+    #tab-direct tr.direct-bad td { background: #fff8f7; }
+    .admin-keys-group { border: 1px solid var(--line); background: var(--card); padding: 12px 14px; margin: 0 0 12px; }
+    .admin-keys-group h3 { margin: 0 0 10px; font-size: var(--fs-md); }
+    .admin-keys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 14px; }
+    .admin-keys-grid .meta { display: block; margin-top: 4px; }
+    .admin-keys-grid textarea { width: 100%; min-height: 88px; font: inherit; }
+    .admin-keys-clear { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--fs-sm); color: var(--muted); }
+    .admin-keys-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 6px; }
+    .admin-keys-actions button { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; padding: 4px 10px; cursor: pointer; }
     .admin-user {
       border: 1px solid var(--line);
       padding: 12px 14px;
@@ -2079,6 +2091,7 @@
         <button type="button" class="tab" data-tab="mbalance" role="tab" aria-selected="false">Управленческий баланс</button>
         <button type="button" class="tab" data-tab="clientpay" role="tab" aria-selected="false">Реестр оплат клиентов</button>
         <button type="button" class="tab" data-tab="wbsupply" role="tab" aria-selected="false">Расчёт поставки ВБ</button>
+        <button type="button" class="tab" data-tab="direct" role="tab" aria-selected="false">Директ</button>
         <button type="button" class="tab" data-tab="purchaseforecast" role="tab" aria-selected="false">Прогноз закупок</button>
         <button type="button" class="tab" data-tab="clientquality" role="tab" aria-selected="false">Качество работы с клиентами</button>
         <button type="button" class="tab" data-tab="clientqualitytv" role="tab" aria-selected="false">Качество работы с клиентами TV</button>
@@ -2088,6 +2101,7 @@
         <button type="button" class="tab" data-tab="seopositions" role="tab" aria-selected="false">Позиции в поисковиках</button>
         <button type="button" class="tab" data-tab="settings" id="tab-btn-settings" role="tab" aria-selected="false">Настройки</button>
         <button type="button" class="tab" data-tab="cache" id="tab-btn-cache" role="tab" aria-selected="false" hidden>Кэш</button>
+        <button type="button" class="tab" data-tab="keys" id="tab-btn-keys" role="tab" aria-selected="false" hidden>Ключи</button>
         <button type="button" class="tab" data-tab="admin" id="tab-btn-admin" role="tab" aria-selected="false" hidden>Админка</button>
         <span class="tab-spacer"></span>
         <span class="slide-bar" id="slide-bar" hidden aria-label="Перелистывание экранов">
@@ -2166,6 +2180,23 @@
         <div id="cache-list" class="cache-list"></div>
       </section>
     </div>
+    <div id="tab-keys" class="tab-panel" hidden>
+      <section class="panel">
+        <h2 class="tab-intro">Ключи и доступы</h2>
+        <p class="lead tab-intro">Ключи подключений закрыты отдельным паролем. Пока пароль не введён, секреты в интерфейс не передаются. После пароля ключи можно смотреть, копировать и менять.</p>
+        <form class="admin-form" id="admin-keys-lock">
+          <div id="admin-keys-lock-fields"></div>
+          <button type="submit" id="admin-keys-lock-run">Открыть ключи</button>
+        </form>
+        <form class="admin-form" id="admin-keys-form" hidden>
+          <div id="admin-keys"></div>
+          <button type="submit">Сохранить ключи</button>
+          <button type="button" id="admin-keys-hide">Закрыть ключи</button>
+        </form>
+        <div id="admin-keys-err" class="err" hidden></div>
+        <p class="meta" id="admin-keys-ok" hidden></p>
+      </section>
+    </div>
     <div id="tab-admin" class="tab-panel" hidden>
       <section class="panel">
         <div class="admin-update" id="admin-update">
@@ -2225,6 +2256,7 @@
             <label><input type="checkbox" id="new-mbalance"> Управленческий баланс</label>
             <label><input type="checkbox" id="new-clientpay"> Реестр оплат клиентов</label>
             <label><input type="checkbox" id="new-wbsupply"> Расчёт поставки ВБ</label>
+            <label><input type="checkbox" id="new-direct"> Директ</label>
             <label><input type="checkbox" id="new-purchaseforecast"> Прогноз закупок</label>
             <label><input type="checkbox" id="new-clientquality"> Качество работы с клиентами</label>
             <label><input type="checkbox" id="new-clientqualitytv"> Качество работы с клиентами TV</label>
@@ -2763,6 +2795,30 @@
         </form>
         <div id="clientpay-err" class="err" hidden></div>
         <div id="clientpay-report"></div>
+      </section>
+    </div>
+    <div id="tab-direct" class="tab-panel" hidden>
+      <section class="panel">
+        <h2 class="tab-intro">Директ</h2>
+        <p class="lead tab-intro">Кабинет went7. Суммы с НДС. Заявки — цель mp_lead. Тип запроса ставится автоматически.</p>
+        <form class="pnl-toolbar" id="direct-form">
+          <div class="filter-dates">
+            <label>Период</label>
+            <div class="dates">
+              <div>
+                <span>с</span>
+                <input id="direct-from" type="date" required>
+              </div>
+              <div>
+                <span>по</span>
+                <input id="direct-to" type="date" required>
+              </div>
+            </div>
+          </div>
+          <button type="submit" id="direct-run">Сформировать</button>
+        </form>
+        <div id="direct-err" class="err" hidden></div>
+        <div id="direct-report"></div>
       </section>
     </div>
     <div id="tab-wbsupply" class="tab-panel" hidden>
@@ -4577,6 +4633,134 @@
     function formatOzonNum(v, digits = 2) {
       const n = Number(v) || 0;
       return n.toLocaleString("ru-RU", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+
+    let directLoaded = false;
+    let directInflight = false;
+
+    function initDirectDates() {
+      const from = document.getElementById("direct-from");
+      const to = document.getElementById("direct-to");
+      if (!from || !to || from.value) return;
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      const p = (n) => String(n).padStart(2, "0");
+      const ymd = (d) => d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+      from.value = ymd(start);
+      to.value = ymd(now);
+    }
+
+    function directErr(text) {
+      const el = document.getElementById("direct-err");
+      if (!el) return;
+      if (!text) {
+        el.hidden = true;
+        el.textContent = "";
+        return;
+      }
+      el.hidden = false;
+      el.textContent = text;
+    }
+
+    function directMoney(v) {
+      return formatOzonNum(v) + " ₽";
+    }
+
+    function directMetricCells(m) {
+      return `<td class="num">${formatOzonNum(m.impressions, 0)}</td>`
+        + `<td class="num">${formatOzonNum(m.clicks, 0)}</td>`
+        + `<td class="num">${directMoney(m.cost)}</td>`
+        + `<td class="num">${formatOzonNum(m.ctr)}%</td>`
+        + `<td class="num">${m.clicks ? directMoney(m.cpc) : "—"}</td>`
+        + `<td class="num">${formatOzonNum(m.leads, 0)}</td>`;
+    }
+
+    function renderDirect(report) {
+      const box = document.getElementById("direct-report");
+      if (!box) return;
+      if (!report) {
+        box.innerHTML = "";
+        return;
+      }
+      const t = report.totals || {};
+      const bal = report.balance;
+      const kpis = `<div class="kpi-strip">
+        <div class="bt"><div class="lab">Показы</div><div class="val">${formatOzonNum(t.impressions, 0)}</div></div>
+        <div class="bt"><div class="lab">Клики</div><div class="val">${formatOzonNum(t.clicks, 0)}</div></div>
+        <div class="bt"><div class="lab">Расход</div><div class="val">${directMoney(t.cost)}</div></div>
+        <div class="bt"><div class="lab">CTR</div><div class="val">${formatOzonNum(t.ctr)}%</div></div>
+        <div class="bt"><div class="lab">Заявки mp_lead</div><div class="val">${formatOzonNum(t.leads, 0)}</div></div>
+        <div class="bt"><div class="lab">На счёте</div><div class="val">${bal ? directMoney(bal.amount) : "—"}</div></div>
+      </div>`;
+      const warn = (report.warnings || []).length
+        ? `<p class="pnl-warn">${report.warnings.map((w) => escapeHtml(w)).join(" · ")}</p>`
+        : "";
+      const period = `<p class="pnl-note">Период ${escapeHtml(report.period.from)} – ${escapeHtml(report.period.to)} · кабинет ${escapeHtml(report.login || "")} · суммы с НДС</p>`;
+      const balRows = [];
+      if (bal) {
+        balRows.push(`<tr><td class="name">Общий счёт кабинета</td><td class="num">—</td><td class="num">—</td><td class="num">${directMoney(bal.amount)}</td></tr>`);
+        balRows.push(`<tr><td class="name">Доступно к переводу</td><td class="num">—</td><td class="num">—</td><td class="num">${directMoney(bal.available)}</td></tr>`);
+      }
+      for (const w of report.weeks || []) {
+        balRows.push(`<tr><td class="name">Неделя ${escapeHtml(w.name)} (${escapeHtml(w.state || "")})</td><td class="num">${w.limit ? directMoney(w.limit) : "—"}</td><td class="num">${directMoney(w.spent)}</td><td class="num">${w.left == null ? "—" : directMoney(w.left)}</td></tr>`);
+      }
+      const wt = report.weekTotals || {};
+      if ((report.weeks || []).length) {
+        balRows.push(`<tr class="total"><td class="name">Неделя вместе</td><td class="num">${directMoney(wt.limit)}</td><td class="num">${directMoney(wt.spent)}</td><td class="num">${wt.left == null ? "—" : directMoney(wt.left)}</td></tr>`);
+      }
+      const dayRows = (report.days || []).map((d) => `<tr><td>${escapeHtml(d.date)}</td>${directMetricCells(d)}</tr>`).join("");
+      const campRows = (report.campaigns || []).map((c) => `<tr><td class="name">${escapeHtml(c.name)}</td>${directMetricCells(c)}</tr>`).join("");
+      const q = report.quality || {};
+      const qLine = `<p class="pnl-note">Целевые: ${formatOzonNum(q.target?.clicks, 0)} кликов, ${directMoney(q.target?.cost)} (${formatOzonNum(q.targetShare)}% расхода по запросам). Смежные: ${formatOzonNum(q.adjacent?.clicks, 0)} · ${directMoney(q.adjacent?.cost)}. Мусор: ${formatOzonNum(q.junk?.clicks, 0)} · ${directMoney(q.junk?.cost)}.</p>`;
+      const queryRows = (report.queries || []).map((r) => {
+        const cls = r.kind === "целевой" ? "direct-ok" : r.kind === "мусор" ? "direct-bad" : "direct-warn";
+        return `<tr class="${cls}"><td class="name">${escapeHtml(r.query)}${r.leads ? " · заявка" : ""}</td><td>${escapeHtml(r.campaign)} · ${escapeHtml(r.group)}</td><td class="num">${formatOzonNum(r.clicks, 0)}</td><td class="num">${directMoney(r.cost)}</td><td>${escapeHtml(r.kind)}</td><td>${escapeHtml(r.note)}</td></tr>`;
+      }).join("");
+      const groupRows = (report.groups || []).map((g) => `<tr><td class="name">${escapeHtml(g.group)}</td><td>${escapeHtml(g.campaign)}</td>${directMetricCells(g)}</tr>`).join("");
+      const metricHead = `<th>Показы</th><th>Клики</th><th>Расход</th><th>CTR</th><th>Ср. клик</th><th>Заявки</th>`;
+      box.innerHTML = warn + period + kpis
+        + `<div class="pnl-section"><h3>Остатки</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Что</th><th>Лимит</th><th>Потрачено</th><th>Осталось</th></tr></thead><tbody>${balRows.join("") || `<tr><td colspan="4">Нет данных</td></tr>`}</tbody></table></div><p class="pnl-note">Неделя с ${escapeHtml(report.week?.from || "")}. Лимит — недельный бюджет стратегии кампании.</p></div>`
+        + `<div class="pnl-section"><h3>По дням</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Дата</th>${metricHead}</tr></thead><tbody>${dayRows || `<tr><td colspan="7">Нет данных за период</td></tr>`}</tbody></table></div></div>`
+        + `<div class="pnl-section"><h3>Кампании</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Кампания</th>${metricHead}</tr></thead><tbody>${campRows || `<tr><td colspan="7">Нет данных за период</td></tr>`}</tbody></table></div></div>`
+        + `<div class="pnl-section"><h3>Качество кликов по запросам</h3>${qLine}<div class="pnl-scroll"><table class="ozon"><thead><tr><th>Запрос</th><th>Кампания / группа</th><th>Клики</th><th>Расход</th><th>Тип</th><th>Комментарий</th></tr></thead><tbody>${queryRows || `<tr><td colspan="6">Кликов за период нет</td></tr>`}</tbody></table></div></div>`
+        + `<div class="pnl-section"><h3>Качество кликов по группам</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Группа</th><th>Кампания</th>${metricHead}</tr></thead><tbody>${groupRows || `<tr><td colspan="8">Нет данных за период</td></tr>`}</tbody></table></div></div>`;
+    }
+
+    async function loadDirectReport() {
+      if (USER.tabs?.direct === false || directInflight) return;
+      initDirectDates();
+      const from = document.getElementById("direct-from")?.value;
+      const to = document.getElementById("direct-to")?.value;
+      if (!from || !to) {
+        directErr("Укажите период с и по");
+        return;
+      }
+      directInflight = true;
+      const btn = document.getElementById("direct-run");
+      if (btn) btn.disabled = true;
+      directErr("");
+      document.getElementById("direct-report").innerHTML = `<p class="pnl-note">Загружаем отчёт Директа…</p>`;
+      try {
+        const report = await api(
+          "/api/direct?from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to),
+          { method: "GET" }
+        );
+        directLoaded = true;
+        renderDirect(report);
+      } catch (e) {
+        directLoaded = false;
+        renderDirect(null);
+        directErr(e.message || String(e));
+      } finally {
+        directInflight = false;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function loadDirectIfNeeded() {
+      initDirectDates();
+      if (directLoaded || directInflight) return;
+      loadDirectReport();
     }
 
     let ozondrrLoaded = false;
@@ -8503,7 +8687,7 @@
       }
     }
 
-    const DEFAULT_TAB_ORDER = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "ozontimer", "wb", "wbfbs", "wbsupply", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
+    const DEFAULT_TAB_ORDER = ["hours", "activity", "pnl", "pnlecotidy", "units", "plan", "budget", "bitrix", "bitrixfreq", "ozondrr", "ozonfbs", "ozonfbo", "ozonfbofilters", "ozonstocks", "ozontimer", "wb", "wbfbs", "wbsupply", "direct", "debtors", "mbalance", "clientpay", "purchaseforecast", "clientquality", "clientqualitytv", "seo", "seoqueries", "seoproducts", "seopositions"];
     const TAB_LABELS = {
       hours: "Часы",
       activity: "Активность",
@@ -8523,6 +8707,7 @@
       wb: "WB",
       wbfbs: "Поставки ФБС WB",
       wbsupply: "Расчёт поставки ВБ",
+      direct: "Директ",
       debtors: "Задолженность",
       mbalance: "Упр. баланс",
       clientpay: "Оплаты клиентов",
@@ -8559,6 +8744,7 @@
       tabs.push("settings");
       if (USER.admin) {
         tabs.push("cache");
+        tabs.push("keys");
         tabs.push("admin");
       }
       return tabs;
@@ -8576,13 +8762,15 @@
       if (settingsBtn) nav.insertBefore(settingsBtn, spacer);
       const cacheBtn = document.getElementById("tab-btn-cache");
       if (cacheBtn) nav.insertBefore(cacheBtn, spacer);
+      const keysBtn = document.getElementById("tab-btn-keys");
+      if (keysBtn) nav.insertBefore(keysBtn, spacer);
       const adminBtn = document.getElementById("tab-btn-admin");
       if (adminBtn) nav.insertBefore(adminBtn, spacer);
     }
 
     /** Экраны для ТВ-перелистывания (без настроек и админки). */
     function slideTabs() {
-      return visibleTabs().filter((name) => name !== "admin" && name !== "settings" && name !== "cache");
+      return visibleTabs().filter((name) => name !== "admin" && name !== "settings" && name !== "cache" && name !== "keys");
     }
 
     /**
@@ -8810,6 +8998,11 @@
         await refreshWbSupplyForSlide();
         return;
       }
+      if (name === "direct") {
+        directLoaded = false;
+        await loadDirectReport();
+        return;
+      }
       if (name === "purchaseforecast") {
         purchaseforecastLoaded = false;
         await initPurchaseForecastTab();
@@ -8936,6 +9129,7 @@
       document.getElementById("tab-mbalance").hidden = name !== "mbalance";
       document.getElementById("tab-clientpay").hidden = name !== "clientpay";
       document.getElementById("tab-wbsupply").hidden = name !== "wbsupply";
+      document.getElementById("tab-direct").hidden = name !== "direct";
       document.getElementById("tab-purchaseforecast").hidden = name !== "purchaseforecast";
       document.getElementById("tab-clientquality").hidden = name !== "clientquality";
       document.getElementById("tab-clientqualitytv").hidden = name !== "clientqualitytv";
@@ -8945,6 +9139,7 @@
       document.getElementById("tab-seopositions").hidden = name !== "seopositions";
       document.getElementById("tab-settings").hidden = name !== "settings";
       document.getElementById("tab-cache").hidden = name !== "cache";
+      document.getElementById("tab-keys").hidden = name !== "keys";
       document.getElementById("tab-admin").hidden = name !== "admin";
       for (const btn of document.querySelectorAll(".tab[data-tab]")) {
         const on = btn.getAttribute("data-tab") === name;
@@ -8954,7 +9149,7 @@
       if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
       document.body.classList.toggle(
         "wide-report",
-        name === "plan" || name === "budget" || name === "ozondrr" || name === "ozonfbs" || name === "ozonfbo" || name === "ozonfbofilters" || name === "ozonstocks" || name === "ozontimer" || name === "units" || name === "wb" || name === "wbfbs" || name === "wbsupply" || name === "debtors" || name === "mbalance" || name === "clientpay" || name === "purchaseforecast" || name === "clientquality" || name === "clientqualitytv" || name === "seo" || name === "seoqueries" || name === "seoproducts" || name === "seopositions"
+        name === "plan" || name === "budget" || name === "ozondrr" || name === "ozonfbs" || name === "ozonfbo" || name === "ozonfbofilters" || name === "ozonstocks" || name === "ozontimer" || name === "units" || name === "wb" || name === "wbfbs" || name === "wbsupply" || name === "direct" || name === "debtors" || name === "mbalance" || name === "clientpay" || name === "purchaseforecast" || name === "clientquality" || name === "clientqualitytv" || name === "seo" || name === "seoqueries" || name === "seoproducts" || name === "seopositions"
       );
       document.body.classList.remove("wide-plan");
       if (name === "settings") loadSettingsTabOrder();
@@ -8968,6 +9163,8 @@
       if (name === "wbfbs") loadWbFbsSupplies();
       if (name === "clientpay") loadClientPayBankDate();
       if (name === "wbsupply") initWbSupplyTab();
+      if (name === "direct") loadDirectIfNeeded();
+      if (name === "keys") loadAdminKeys();
       if (name === "purchaseforecast") initPurchaseForecastTab();
       if (name === "clientquality") loadClientQualityReport();
       if (name === "clientqualitytv") loadClientQualityTvReport();
@@ -9219,6 +9416,7 @@
         ["wb", "WB"],
         ["wbfbs", "Поставки ФБС WB"],
         ["wbsupply", "Расчёт поставки ВБ"],
+        ["direct", "Директ"],
         ["debtors", "Задолженность"],
         ["mbalance", "Упр. баланс"],
         ["clientpay", "Оплаты клиентов"],
@@ -9481,6 +9679,77 @@
       runBtn.disabled = !adminUpdateStatus?.canUpdate || !select.value || adminUpdateBusy;
       runBtn.textContent = select.value && select.value !== current ? `Обновить до ${select.value}` : "Обновить";
     });
+
+    function adminKeysErr(text) {
+      const el = document.getElementById("admin-keys-err");
+      if (!el) return;
+      el.hidden = !text;
+      el.textContent = text || "";
+    }
+
+    function renderKeysLock(data) {
+      const lockForm = document.getElementById("admin-keys-lock");
+      const keysForm = document.getElementById("admin-keys-form");
+      const fields = document.getElementById("admin-keys-lock-fields");
+      const run = document.getElementById("admin-keys-lock-run");
+      if (!lockForm || !keysForm || !fields) return;
+      const unlocked = data?.unlocked === true;
+      keysForm.hidden = !unlocked;
+      lockForm.hidden = unlocked;
+      if (unlocked) return;
+      if (!data?.configured) {
+        fields.innerHTML = `<div><label for="keys-pass-new">Новый пароль ключей</label><input id="keys-pass-new" type="password" minlength="8" autocomplete="new-password" required></div>
+          <div><label for="keys-pass-repeat">Повтор пароля</label><input id="keys-pass-repeat" type="password" minlength="8" autocomplete="new-password" required></div>
+          <p class="meta">Этот пароль знаете только вы. Пароль входа в ЦУК его не заменяет.</p>`;
+        if (run) run.textContent = "Задать пароль";
+        lockForm.dataset.mode = "setup";
+      } else {
+        fields.innerHTML = `<div><label for="keys-pass">Пароль ключей</label><input id="keys-pass" type="password" autocomplete="current-password" required></div>`;
+        if (run) run.textContent = "Открыть ключи";
+        lockForm.dataset.mode = "unlock";
+      }
+    }
+
+    function renderAdminKeys(data) {
+      renderKeysLock(data);
+      const box = document.getElementById("admin-keys");
+      if (!box) return;
+      if (data?.unlocked !== true) {
+        box.innerHTML = "";
+        return;
+      }
+      box.innerHTML = (data.groups || []).map((group) => {
+        const fields = (group.fields || []).map((field) => {
+          const status = field.set ? "задан" : "не задан";
+          const current = field.set ? String(field.value || "") : "";
+          const input = field.multiline
+            ? `<textarea data-key="${escapeHtml(field.key)}" data-original="${escapeHtml(current)}" autocomplete="off">${escapeHtml(current)}</textarea>`
+            : `<input data-key="${escapeHtml(field.key)}" data-original="${escapeHtml(current)}" type="${field.secret ? "password" : "text"}" value="${escapeHtml(current)}" autocomplete="off">`;
+          return `<div>
+            <label>${escapeHtml(field.label)}</label>
+            ${input}
+            <span class="meta">${escapeHtml(status)}</span>
+            <div class="admin-keys-actions">
+              <button type="button" data-copy="${escapeHtml(field.key)}" ${field.set ? "" : "disabled"}>Копировать</button>
+              ${field.secret ? `<button type="button" data-reveal="${escapeHtml(field.key)}">Показать</button>` : ""}
+              <label class="admin-keys-clear"><input type="checkbox" data-clear="${escapeHtml(field.key)}"> очистить</label>
+            </div>
+          </div>`;
+        }).join("");
+        return `<div class="admin-keys-group"><h3>${escapeHtml(group.title)}</h3><div class="admin-keys-grid">${fields}</div></div>`;
+      }).join("");
+    }
+
+    async function loadAdminKeys() {
+      if (!USER.admin) return;
+      try {
+        adminKeysErr("");
+        const data = await api("/api/admin/keys");
+        renderAdminKeys(data);
+      } catch (e) {
+        adminKeysErr(e.message || String(e));
+      }
+    }
 
     async function loadAdminUsers() {
       if (!USER.admin) return;
@@ -9819,6 +10088,7 @@
               mbalance: document.getElementById("new-mbalance").checked,
               clientpay: document.getElementById("new-clientpay").checked,
               wbsupply: document.getElementById("new-wbsupply").checked,
+              direct: document.getElementById("new-direct").checked,
               purchaseforecast: document.getElementById("new-purchaseforecast").checked,
               clientquality: document.getElementById("new-clientquality").checked,
               clientqualitytv: document.getElementById("new-clientqualitytv").checked,
@@ -11146,7 +11416,7 @@ ${body}
     function prepareExport(fromEl, kind) {
       const panel = currentExportPanel(fromEl);
       const name = (panel && panel.id || "").replace(/^tab-/, "");
-      if (!panel || ["settings", "admin", "cache"].includes(name)) {
+      if (!panel || ["settings", "admin", "cache", "keys"].includes(name)) {
         exportFlash("С этой вкладки отчёт не выгружается.");
         return null;
       }
@@ -11367,6 +11637,122 @@ ${body}
       e.preventDefault();
       bitrixfreqLoaded = false;
       loadBitrixFreqReport();
+    });
+    document.getElementById("admin-keys-lock")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      adminKeysErr("");
+      const mode = e.currentTarget.dataset.mode;
+      try {
+        if (mode === "setup") {
+          await api("/api/admin/keys/setup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              password: document.getElementById("keys-pass-new")?.value || "",
+              repeat: document.getElementById("keys-pass-repeat")?.value || "",
+            }),
+          });
+        } else {
+          await api("/api/admin/keys/unlock", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: document.getElementById("keys-pass")?.value || "" }),
+          });
+        }
+        await loadAdminKeys();
+      } catch (ex) {
+        adminKeysErr(ex.message || String(ex));
+      }
+    });
+    document.getElementById("admin-keys-hide")?.addEventListener("click", async () => {
+      try {
+        await api("/api/admin/keys/lock", { method: "POST" });
+        await loadAdminKeys();
+      } catch (ex) {
+        adminKeysErr(ex.message || String(ex));
+      }
+    });
+    document.getElementById("admin-keys")?.addEventListener("click", async (e) => {
+      const copyBtn = e.target.closest("button[data-copy]");
+      const revealBtn = e.target.closest("button[data-reveal]");
+      if (revealBtn) {
+        const key = revealBtn.getAttribute("data-reveal");
+        const input = document.querySelector('#admin-keys [data-key="' + key + '"]');
+        if (!input || input.tagName === "TEXTAREA") return;
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        revealBtn.textContent = show ? "Скрыть" : "Показать";
+        return;
+      }
+      if (!copyBtn) return;
+      const key = copyBtn.getAttribute("data-copy");
+      const input = document.querySelector('#admin-keys [data-key="' + key + '"]');
+      const text = String(input?.value || input?.getAttribute("data-original") || "");
+      if (!text) return;
+      try {
+        let copied = false;
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          }
+        } catch {}
+        if (!copied && input) {
+          const prevType = input.type;
+          if (input.tagName === "INPUT" && prevType === "password") input.type = "text";
+          input.focus();
+          input.select();
+          try { copied = document.execCommand("copy"); } catch {}
+          if (input.tagName === "INPUT") input.type = prevType || "text";
+        }
+        if (!copied) throw new Error("copy failed");
+        adminKeysErr("");
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = "Скопировано";
+        setTimeout(() => { copyBtn.textContent = prev; }, 4000);
+      } catch {
+        adminKeysErr("Не удалось скопировать. Выделите ключ в поле и скопируйте вручную.");
+      }
+    });
+    document.getElementById("admin-keys-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ok = document.getElementById("admin-keys-ok");
+      if (ok) ok.hidden = true;
+      adminKeysErr("");
+      const values = {};
+      const clear = [];
+      for (const el of document.querySelectorAll("#admin-keys [data-key]")) {
+        const key = el.getAttribute("data-key");
+        const box = document.querySelector('#admin-keys [data-clear="' + key + '"]');
+        if (box?.checked) {
+          clear.push(key);
+          continue;
+        }
+        const value = String(el.value || "").trim();
+        if (!value) continue;
+        const original = String(el.getAttribute("data-original") || "");
+        if (value === original.trim()) continue;
+        values[key] = el.tagName === "TEXTAREA" ? el.value : value;
+      }
+      try {
+        const data = await api("/api/admin/keys", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ values, clear }),
+        });
+        renderAdminKeys(data.keys || data);
+        if (ok) {
+          ok.hidden = false;
+          ok.textContent = "Ключи сохранены. Доски берут новые значения сразу.";
+        }
+      } catch (ex) {
+        adminKeysErr(ex.message || String(ex));
+      }
+    });
+    document.getElementById("direct-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      directLoaded = false;
+      loadDirectReport();
     });
     document.getElementById("ozondrr-form").addEventListener("submit", (e) => {
       e.preventDefault();
