@@ -13,6 +13,8 @@ import {
   upsertQueryDailyRows,
   readWordstatMap,
   upsertWordstatRows,
+  readQueryFullRows,
+  upsertQueryFullRows,
 } from "./seo-csv.mjs";
 import {
   classifyQuery,
@@ -28,6 +30,7 @@ import {
   yandexQueryHistoryById,
   yandexResolveHostIds,
   yandexHostSummary,
+  yandexQueryAnalytics,
 } from "./yandex-webmaster.mjs";
 import { fetchWordstatFrequency, wordstatConfigured } from "./wordstat.mjs";
 
@@ -37,6 +40,8 @@ const POSITIONS_TOP_PER_PRODUCT = 5;
 const WORDSTAT_CACHE_DAYS = 7;
 /** Сколько последних дней daily всегда перечитываем из API (лаг Вебмастера/GSC 1–3 дня). */
 const DAILY_TRAILING_RESYNC_DAYS = 7;
+/** Итоги по дням перечитываем глубже: поисковики отдают часть дней с опозданием больше недели. */
+const DAILY_TOTALS_RESYNC_DAYS = 90;
 
 function pad(n) {
   return String(n).padStart(2, "0");
@@ -86,6 +91,11 @@ function computeDailySyncRange(source, site, yesterday, force) {
   if (afterMax <= yesterday && afterMax < from) from = afterMax;
   if (from < lookbackFrom) from = lookbackFrom;
   return { from, to: yesterday };
+}
+
+function totalsFrom(from, yesterday) {
+  const wide = ymd(addDays(parseYmd(yesterday), -(DAILY_TOTALS_RESYNC_DAYS - 1)));
+  return from < wide ? from : wide;
 }
 
 function mapHistoryToDaily(source, site, merged) {
@@ -194,7 +204,7 @@ async function syncGscSite(site, yesterday, opts = {}) {
   }
 
   const dateRows = await gscSearchAnalyticsAll(site, {
-    startDate: from,
+    startDate: totalsFrom(from, yesterday),
     endDate: to,
     dimensions: ["date"],
   });
@@ -313,8 +323,9 @@ async function syncYandexHost(hostId, yesterday, opts = {}) {
     return { site: hostId, skipped: true, reason: "период пуст" };
   }
 
-  const history = await yandexQueryHistory(hostId, from, to);
-  const merged = mergeYandexHistory(history).filter((r) => r.date >= from && r.date <= to);
+  const histFrom = totalsFrom(from, yesterday);
+  const history = await yandexQueryHistory(hostId, histFrom, to);
+  const merged = mergeYandexHistory(history).filter((r) => r.date >= histFrom && r.date <= to);
   const daily = mapHistoryToDaily("yandex", hostId, merged);
   // Нулевой placeholder за вчера — только временный: trailing-окно перечитает день,
   // когда Вебмастер отдаст показы (раньше hasDailyDate навсегда пропускал sync).
@@ -491,6 +502,9 @@ export async function syncSeoCsv(opts = {}) {
       result.warnings.push("Яндекс.Вебмастер не настроен (YANDEX_WEBMASTER_TOKEN)");
     }
 
+    const full = await ensureSeoQueryFull({ force: true });
+    result.warnings.push(...full.warnings);
+
     return result;
   })().finally(() => {
     syncInflight = null;
@@ -502,6 +516,115 @@ export function defaultSeoRange() {
   const to = seoYesterday();
   const from = ymd(addDays(parseYmd(to) || startOfLocalDay(), -6));
   return { from, to };
+}
+
+const QUERY_FULL_TTL_MS = 6 * 60 * 60 * 1000;
+const queryFullAt = new Map();
+
+function yandexAnalyticsToRows(hostId, list) {
+  const out = [];
+  for (const item of list) {
+    const query = String(item.text_indicator?.value || "").trim();
+    if (!query) continue;
+    const days = new Map();
+    for (const s of item.statistics || []) {
+      const date = String(s.date || "").slice(0, 10);
+      const day = days.get(date) || { clicks: 0, impressions: 0, position: 0 };
+      if (s.field === "CLICKS") day.clicks = Number(s.value) || 0;
+      else if (s.field === "IMPRESSIONS") day.impressions = Number(s.value) || 0;
+      else if (s.field === "POSITION") day.position = Number(s.value) || 0;
+      days.set(date, day);
+    }
+    for (const [date, day] of days) {
+      if (!day.clicks && !day.impressions) continue;
+      out.push({ source: "yandex", site: hostId, date, query, ...day, ctr: day.impressions ? day.clicks / day.impressions : 0 });
+    }
+  }
+  return out;
+}
+
+async function gscQueryFullRows(site) {
+  const rows = await gscSearchAnalyticsAll(site, {
+    startDate: ymd(addDays(startOfLocalDay(), -lookbackDays())),
+    endDate: seoYesterday(),
+    dimensions: ["date", "query"],
+  });
+  return rows.map((r) => ({
+    source: "gsc",
+    site,
+    date: String(r.keys?.[0] || "").slice(0, 10),
+    query: String(r.keys?.[1] || "").trim(),
+    clicks: Number(r.clicks) || 0,
+    impressions: Number(r.impressions) || 0,
+    ctr: Number(r.ctr) || 0,
+    position: Number(r.position) || 0,
+  }));
+}
+
+/** Обновить запросы по дням из Вебмастера и GSC (не чаще раза в 6 часов, кроме force). */
+export async function ensureSeoQueryFull({ force = false } = {}) {
+  const warnings = [];
+  const jobs = [];
+  if (envFlag("SEO_YANDEX_ENABLED", true) && yandexConfigured()) {
+    try {
+      for (const host of await yandexResolveHostIds()) {
+        jobs.push({
+          key: `yandex ${host}`,
+          load: async () => yandexAnalyticsToRows(host, await yandexQueryAnalytics(host)),
+        });
+      }
+    } catch (err) {
+      warnings.push(`Яндекс.Вебмастер: ${err.message || err}`);
+    }
+  }
+  if (envFlag("SEO_GSC_ENABLED", true) && gscConfigured()) {
+    for (const site of gscSiteUrls()) jobs.push({ key: `gsc ${site}`, load: () => gscQueryFullRows(site) });
+  }
+  const incoming = [];
+  for (const job of jobs) {
+    if (!force && Date.now() - (queryFullAt.get(job.key) || 0) < QUERY_FULL_TTL_MS) continue;
+    try {
+      incoming.push(...(await job.load()));
+      queryFullAt.set(job.key, Date.now());
+    } catch (err) {
+      warnings.push(`Запросы ${job.key}: ${err.message || err}`);
+    }
+  }
+  if (incoming.length) upsertQueryFullRows(incoming);
+  return { rows: incoming.length, warnings };
+}
+
+/** Сумма запросов за период; позиция — средняя с весом по показам. */
+function sumQueryFull(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    const key = periodQueryKey(r.source, r.site, r.query);
+    const prev = map.get(key) || { source: r.source, site: r.site, query: r.query, clicks: 0, impressions: 0, weight: 0 };
+    prev.clicks += r.clicks;
+    prev.impressions += r.impressions;
+    prev.weight += r.position * r.impressions;
+    map.set(key, prev);
+  }
+  return [...map.values()].map(({ weight, ...q }) => ({
+    ...q,
+    ctr: q.impressions ? q.clicks / q.impressions : 0,
+    position: q.impressions ? weight / q.impressions : 0,
+  }));
+}
+
+function ruDate(value) {
+  return String(value || "").split("-").reverse().join(".");
+}
+
+function dateSpan(rows) {
+  let min = "";
+  let max = "";
+  for (const r of rows) {
+    if (!r.impressions && !r.clicks) continue;
+    if (!min || r.date < min) min = r.date;
+    if (r.date > max) max = r.date;
+  }
+  return { min, max };
 }
 
 /**
@@ -564,16 +687,25 @@ export function loadSeoReport({ from, to, source = "all", site = "", queryLimit 
   };
   totals.ctr = totals.impressions > 0 ? totals.clicks / totals.impressions : 0;
 
-  let queries = readQueryRows()
-    .filter((r) => {
-      if (srcFilter !== "all" && r.source !== srcFilter) return false;
-      if (siteFilter && r.site !== siteFilter) return false;
-      // снимок топа за период синка — показываем если пересекается с выбранным окном
-      if (r.period_to < dateFrom || r.period_from > dateTo) return false;
-      return true;
-    })
-    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
+  const fullRows = readQueryFullRows().filter(
+    (r) => (srcFilter === "all" || r.source === srcFilter) && (!siteFilter || r.site === siteFilter)
+  );
+  // Таблица считается только по тем дням, что вошли в итоги, иначе сумма строк обгоняет карточку.
+  const dayKey = (r) => `${r.source}\t${r.site}\t${r.date}`;
+  const totalDays = new Set(daily.filter((r) => r.impressions || r.clicks).map(dayKey));
+  const usedRows = fullRows.filter((r) => totalDays.has(dayKey(r)));
+  let queries = sumQueryFull(usedRows).sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
   if (limit > 0) queries = queries.slice(0, limit);
+
+  const siteSpan = dateSpan(daily);
+  const usedSpan = dateSpan(usedRows);
+  const coverageParts = [];
+  if (!siteSpan.max) coverageParts.push("За этот период данных ещё нет.");
+  else {
+    if (siteSpan.max < dateTo) coverageParts.push(`Данные есть только по ${ruDate(siteSpan.max)}.`);
+    if (!usedSpan.max) coverageParts.push("Запросов по дням за эти даты нет.");
+    else if (usedSpan.min > siteSpan.min) coverageParts.push(`Запросы по дням есть только с ${ruDate(usedSpan.min)}.`);
+  }
 
   const siteOptions = [...new Set(readDailyRows().map((r) => r.site))].sort();
   const maxDates = {};
@@ -593,10 +725,11 @@ export function loadSeoReport({ from, to, source = "all", site = "", queryLimit 
     queryLimit: limit,
     sites: siteOptions,
     coverage: maxDates,
+    coverageNote: coverageParts.join(" "),
     note:
-      "Данные из CSV (data/seo-daily.csv, data/seo-queries.csv). " +
-      "Сервер догружает пропуск при старте, если за вчера ещё нет строк. " +
-      "У поисковиков возможна задержка 1–3 дня. ИКС — из Яндекс.Вебмастера (не за период).",
+      "Клики и показы — за выбранный период. Сумма по запросам может отличаться от итога по сайту: " +
+      "поисковики отдают не все запросы. Яндекс отдаёт запросы по дням только за последние две недели, " +
+      "более ранние дни копятся на сервере. Задержка данных — несколько дней. ИКС — не за период.",
   };
 }
 
@@ -816,6 +949,14 @@ async function fetchPeriodQueryStats({ from, to, source = "all", site = "" }) {
   const siteFilter = String(site || "").trim();
   const map = queryDailyPeriodMap(from, to, srcFilter, siteFilter);
   const warnings = [];
+  // Вебмастер не отдаёт список запросов за короткие периоды — берём накопленные дни.
+  warnings.push(...(await ensureSeoQueryFull()).warnings);
+  const inPeriod = readQueryFullRows().filter(
+    (r) => r.date >= from && r.date <= to
+      && (srcFilter === "all" || r.source === srcFilter)
+      && (!siteFilter || r.site === siteFilter)
+  );
+  for (const q of sumQueryFull(inPeriod)) map.set(periodQueryKey(q.source, q.site, q.query), q);
   const tasks = [];
 
   const put = (sourceName, siteId, query, metrics) => {

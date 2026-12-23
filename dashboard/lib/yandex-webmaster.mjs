@@ -174,6 +174,36 @@ export async function yandexPopularQueries(hostId, dateFrom, dateTo, opts = {}) 
 }
 
 /**
+ * Все запросы с разбивкой по дням. Вебмастер отдаёт только последние ~14 дней.
+ * POST /user/{userId}/hosts/{hostId}/query-analytics/list
+ */
+export async function yandexQueryAnalytics(hostId) {
+  const userId = await yandexUserId();
+  const url = `${API}/user/${userId}/hosts/${encodeURIComponent(hostId)}/query-analytics/list`;
+  const out = [];
+  for (let offset = 0; offset < 20000; offset += 500) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `OAuth ${yandexWebmasterToken()}`,
+        "Content-Type": "application/json; charset=UTF-8",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ offset, limit: 500, device_type_indicator: "ALL", text_indicator: "QUERY" }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(`Яндекс.Вебмастер: ${data.error_message || data.error_code || res.status}`);
+    }
+    const rows = data.text_indicator_to_statistics || [];
+    out.push(...rows);
+    if (!rows.length || out.length >= Number(data.count || 0)) break;
+  }
+  return out;
+}
+
+/**
  * История показателей по одному запросу (query_id из popular).
  */
 export async function yandexQueryHistoryById(hostId, queryId, dateFrom, dateTo) {

@@ -8,6 +8,9 @@ export const SEO_QUERIES_CSV = join(root, "data", "seo-queries.csv");
 export const SEO_QUERY_CLASS_CSV = join(root, "data", "seo-query-class.csv");
 export const SEO_QUERY_DAILY_CSV = join(root, "data", "seo-query-daily.csv");
 export const SEO_WORDSTAT_CSV = join(root, "data", "seo-wordstat.csv");
+/** Все запросы по дням — из него считаются клики и показы за выбранный период. */
+export const SEO_QUERY_FULL_CSV = join(root, "data", "seo-query-full-daily.csv");
+const QUERY_FULL_KEEP_DAYS = 450;
 
 const DAILY_HEADER = ["source", "site", "date", "clicks", "impressions", "ctr", "position"];
 const QUERY_HEADER = [
@@ -324,6 +327,28 @@ export function upsertQueryDailyRows(incoming) {
   );
   writeCsv(SEO_QUERY_DAILY_CSV, QUERY_DAILY_HEADER, rows);
   return { total: rows.length, upserted: (incoming || []).length, added };
+}
+
+export function readQueryFullRows() {
+  return readCsv(SEO_QUERY_FULL_CSV, QUERY_DAILY_HEADER)
+    .map(normalizeQueryDailyRow)
+    .filter((r) => r.source && r.site && r.date && r.query);
+}
+
+/** Дописать/заменить дни запросов (ключ source+site+date+query), старше 450 дней отбрасываем. */
+export function upsertQueryFullRows(incoming) {
+  const keyOf = (r) => `${r.source}\t${r.site}\t${r.date}\t${r.query.toLowerCase()}`;
+  const map = new Map();
+  for (const row of readQueryFullRows()) map.set(keyOf(row), row);
+  for (const raw of incoming || []) {
+    const row = normalizeQueryDailyRow(raw);
+    if (!row.source || !row.site || !row.date || !row.query) continue;
+    map.set(keyOf(row), row);
+  }
+  const minDate = new Date(Date.now() - QUERY_FULL_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const rows = [...map.values()].filter((r) => r.date >= minDate);
+  writeCsv(SEO_QUERY_FULL_CSV, QUERY_DAILY_HEADER, rows);
+  return rows.length;
 }
 
 export function readWordstatRows() {

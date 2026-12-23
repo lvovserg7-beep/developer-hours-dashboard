@@ -11,6 +11,8 @@ import {
 
 const GOAL_ID = 706123903;
 const CACHE_MS = 3 * 60 * 1000;
+/** Лимиты стратегий и общий счёт Директ отдаёт без НДС, а отчёты мы берём с НДС. */
+const VAT_RATE = 0.22;
 const cache = new Map();
 
 function moscowParts(date = new Date()) {
@@ -113,14 +115,19 @@ function weeklyLimit(campaign) {
   return 0;
 }
 
-async function reportOrPlain(opts) {
+function withVat(value) {
+  return round2(num(value) * (1 + VAT_RATE));
+}
+
+async function reportOrPlain(opts, warnings) {
   try {
     return await directReport({ ...opts, goals: [GOAL_ID], attribution: "LSC" });
   } catch (err) {
     const msg = String(err.message || err);
     if (!/goal|цел|attribution|Goals/i.test(msg)) throw err;
-    const rows = await directReport(opts);
-    return rows;
+    const note = "Директ не принял цель mp_lead: в колонке «Заявки» конверсии по всем целям.";
+    if (!warnings.includes(note)) warnings.push(note);
+    return directReport(opts);
   }
 }
 
@@ -147,7 +154,8 @@ export async function loadDirectReport(fromRaw, toRaw) {
 
   let balance = null;
   try {
-    balance = await directBalance();
+    const raw = await directBalance();
+    balance = { ...raw, amount: withVat(raw.amount), available: withVat(raw.available) };
   } catch (err) {
     warnings.push(String(err.message || err));
   }
@@ -157,25 +165,25 @@ export async function loadDirectReport(fromRaw, toRaw) {
     fields: ["CampaignId", "CampaignName", "Impressions", "Clicks", "Cost", "Ctr", "AvgCpc", "Conversions"],
     from,
     to,
-  });
+  }, warnings);
   const dayRows = await reportOrPlain({
     reportType: "CUSTOM_REPORT",
     fields: ["Date", "Impressions", "Clicks", "Cost", "Ctr", "AvgCpc", "Conversions"],
     from,
     to,
-  });
+  }, warnings);
   const groupRows = await reportOrPlain({
     reportType: "ADGROUP_PERFORMANCE_REPORT",
     fields: ["CampaignName", "AdGroupName", "Impressions", "Clicks", "Cost", "Ctr", "Conversions"],
     from,
     to,
-  });
+  }, warnings);
   const queryRows = await reportOrPlain({
     reportType: "SEARCH_QUERY_PERFORMANCE_REPORT",
     fields: ["Query", "CampaignName", "AdGroupName", "Clicks", "Cost", "Conversions"],
     from,
     to,
-  });
+  }, warnings);
   const weekRows = await directReport({
     reportType: "CAMPAIGN_PERFORMANCE_REPORT",
     fields: ["CampaignId", "CampaignName", "Cost"],
@@ -248,7 +256,7 @@ export async function loadDirectReport(fromRaw, toRaw) {
   const live = campaigns.filter((c) => c.State === "ON" || c.State === "OFF" || c.State === "SUSPENDED");
   const weeks = live
     .map((c) => {
-      const limit = weeklyLimit(c);
+      const limit = withVat(weeklyLimit(c));
       const spent = weekSpent.get(String(c.Id)) || 0;
       return {
         id: String(c.Id),

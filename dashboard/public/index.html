@@ -4718,7 +4718,7 @@
       const groupRows = (report.groups || []).map((g) => `<tr><td class="name">${escapeHtml(g.group)}</td><td>${escapeHtml(g.campaign)}</td>${directMetricCells(g)}</tr>`).join("");
       const metricHead = `<th>Показы</th><th>Клики</th><th>Расход</th><th>CTR</th><th>Ср. клик</th><th>Заявки</th>`;
       box.innerHTML = warn + period + kpis
-        + `<div class="pnl-section"><h3>Остатки</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Что</th><th>Лимит</th><th>Потрачено</th><th>Осталось</th></tr></thead><tbody>${balRows.join("") || `<tr><td colspan="4">Нет данных</td></tr>`}</tbody></table></div><p class="pnl-note">Неделя с ${escapeHtml(report.week?.from || "")}. Лимит — недельный бюджет стратегии кампании.</p></div>`
+        + `<div class="pnl-section"><h3>Остатки</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Что</th><th>Лимит</th><th>Потрачено</th><th>Осталось</th></tr></thead><tbody>${balRows.join("") || `<tr><td colspan="4">Нет данных</td></tr>`}</tbody></table></div><p class="pnl-note">Неделя с ${escapeHtml(report.week?.from || "")}. Лимит — недельный бюджет стратегии кампании. Директ задаёт лимит и счёт без НДС, здесь они пересчитаны с НДС 22%.</p></div>`
         + `<div class="pnl-section"><h3>По дням</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Дата</th>${metricHead}</tr></thead><tbody>${dayRows || `<tr><td colspan="7">Нет данных за период</td></tr>`}</tbody></table></div></div>`
         + `<div class="pnl-section"><h3>Кампании</h3><div class="pnl-scroll"><table class="ozon"><thead><tr><th>Кампания</th>${metricHead}</tr></thead><tbody>${campRows || `<tr><td colspan="7">Нет данных за период</td></tr>`}</tbody></table></div></div>`
         + `<div class="pnl-section"><h3>Качество кликов по запросам</h3>${qLine}<div class="pnl-scroll"><table class="ozon"><thead><tr><th>Запрос</th><th>Кампания / группа</th><th>Клики</th><th>Расход</th><th>Тип</th><th>Комментарий</th></tr></thead><tbody>${queryRows || `<tr><td colspan="6">Кликов за период нет</td></tr>`}</tbody></table></div></div>`
@@ -8062,6 +8062,11 @@
       if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
     }
 
+    function seoCoverage(report) {
+      const lines = [report.coverageNote, ...(report.warnings || [])].filter(Boolean);
+      return lines.length ? `<p class="pnl-warn">${lines.map((w) => escapeHtml(w)).join(" ")}</p>` : "";
+    }
+
     function renderSeo(report) {
       const box = document.getElementById("seo-report");
       if (!report) {
@@ -8114,7 +8119,7 @@
       } else if (sqi.warning) {
         sqiTitle = sqi.warning;
       }
-      box.innerHTML = note + period + `
+      box.innerHTML = note + period + seoCoverage(report) + `
         <div class="kpi-strip">
           <div class="bt"><div class="lab">Показы</div><div class="val">${formatSeoNum(t.impressions)}</div></div>
           <div class="bt"><div class="lab">Клики</div><div class="val">${formatSeoNum(t.clicks)}</div></div>
@@ -8131,7 +8136,7 @@
           <h3>Топ-10 запросов</h3>
           <div class="pnl-scroll"><table class="pnl">
             <thead>${qHead}</thead>
-            <tbody>${qBody || `<tr><td colspan="6">Нет запросов в CSV</td></tr>`}</tbody>
+            <tbody>${qBody || `<tr><td colspan="6">Нет запросов за выбранный период</td></tr>`}</tbody>
           </table></div>
         </div>`;
       afterReportPaint();
@@ -8227,7 +8232,7 @@
       const period = report.period
         ? `<p class="pnl-note">Период: ${escapeHtml(report.period.from)} — ${escapeHtml(report.period.to)} · запросов: ${formatSeoNum((report.queries || []).length)}</p>`
         : "";
-      box.innerHTML = note + period + `
+      box.innerHTML = note + period + seoCoverage(report) + `
         <div class="kpi-strip">
           <div class="bt"><div class="lab">Показы</div><div class="val">${formatSeoNum(t.impressions)}</div></div>
           <div class="bt"><div class="lab">Клики</div><div class="val">${formatSeoNum(t.clicks)}</div></div>
@@ -8237,7 +8242,7 @@
           <h3>Все запросы</h3>
           <div class="pnl-scroll"><table class="pnl">
             <thead>${qHead}</thead>
-            <tbody>${qBody || `<tr><td colspan="8">Нет запросов в CSV</td></tr>`}</tbody>
+            <tbody>${qBody || `<tr><td colspan="8">Нет запросов за выбранный период</td></tr>`}</tbody>
           </table></div>
         </div>`;
       afterReportPaint();

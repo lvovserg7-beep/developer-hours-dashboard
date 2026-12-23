@@ -60,7 +60,7 @@ import {
   startWbSupplyRefresh,
 } from "./lib/load-wb-supply.mjs";
 import { loadClientQuality, loadClientQualityTv, ingestClientQualityEvents } from "./lib/load-client-quality.mjs";
-import { loadSeoReport, loadSeoProductsReport, loadSeoPositionsReport, refreshSeoTrailingCache, attachYandexSqi } from "./lib/load-seo.mjs";
+import { loadSeoReport, loadSeoProductsReport, loadSeoPositionsReport, refreshSeoTrailingCache, attachYandexSqi, ensureSeoQueryFull } from "./lib/load-seo.mjs";
 import {
   cookieName,
   ensureAuthReady,
@@ -1605,6 +1605,7 @@ const server = createServer(async (req, res) => {
           const n = Number(limitRaw);
           if (Number.isFinite(n) && n > 0) queryLimit = Math.floor(n);
         }
+        const full = await ensureSeoQueryFull();
         const data = loadSeoReport({
           from: from || undefined,
           to: to || undefined,
@@ -1612,6 +1613,7 @@ const server = createServer(async (req, res) => {
           site: site || undefined,
           queryLimit,
         });
+        data.warnings = full.warnings;
         if (tabKey === "seo") {
           await attachYandexSqi(data, { site: site || undefined });
         }
