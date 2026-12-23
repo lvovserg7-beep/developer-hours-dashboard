@@ -1678,9 +1678,8 @@
       padding: 0;
     }
     .admin-users { display: flex; flex-direction: column; gap: 14px; }
-    #tab-direct tr.direct-ok td { background: #f6fef9; }
-    #tab-direct tr.direct-warn td { background: #fffcf5; }
-    #tab-direct tr.direct-bad td { background: #fff8f7; }
+    #tab-direct table.ozon td.direct-ok { color: var(--ok); }
+    #tab-direct table.ozon td.direct-bad { color: var(--bad); }
     .admin-keys-group { border: 1px solid var(--line); background: var(--card); padding: 12px 14px; margin: 0 0 12px; }
     .admin-keys-group h3 { margin: 0 0 10px; font-size: var(--fs-md); }
     .admin-keys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 14px; }
@@ -4713,8 +4712,8 @@
       const q = report.quality || {};
       const qLine = `<p class="pnl-note">Целевые: ${formatOzonNum(q.target?.clicks, 0)} кликов, ${directMoney(q.target?.cost)} (${formatOzonNum(q.targetShare)}% расхода по запросам). Смежные: ${formatOzonNum(q.adjacent?.clicks, 0)} · ${directMoney(q.adjacent?.cost)}. Мусор: ${formatOzonNum(q.junk?.clicks, 0)} · ${directMoney(q.junk?.cost)}.</p>`;
       const queryRows = (report.queries || []).map((r) => {
-        const cls = r.kind === "целевой" ? "direct-ok" : r.kind === "мусор" ? "direct-bad" : "direct-warn";
-        return `<tr class="${cls}"><td class="name">${escapeHtml(r.query)}${r.leads ? " · заявка" : ""}</td><td>${escapeHtml(r.campaign)} · ${escapeHtml(r.group)}</td><td class="num">${formatOzonNum(r.clicks, 0)}</td><td class="num">${directMoney(r.cost)}</td><td>${escapeHtml(r.kind)}</td><td>${escapeHtml(r.note)}</td></tr>`;
+        const cls = r.kind === "целевой" ? "direct-ok" : r.kind === "мусор" ? "direct-bad" : "";
+        return `<tr><td class="name">${escapeHtml(r.query)}${r.leads ? " · заявка" : ""}</td><td class="name">${escapeHtml(r.campaign)} · ${escapeHtml(r.group)}</td><td class="num">${formatOzonNum(r.clicks, 0)}</td><td class="num">${directMoney(r.cost)}</td><td class="${cls}">${escapeHtml(r.kind)}</td><td class="name">${escapeHtml(r.note)}</td></tr>`;
       }).join("");
       const groupRows = (report.groups || []).map((g) => `<tr><td class="name">${escapeHtml(g.group)}</td><td>${escapeHtml(g.campaign)}</td>${directMetricCells(g)}</tr>`).join("");
       const metricHead = `<th>Показы</th><th>Клики</th><th>Расход</th><th>CTR</th><th>Ср. клик</th><th>Заявки</th>`;
