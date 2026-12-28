@@ -1678,6 +1678,10 @@
       padding: 0;
     }
     .admin-users { display: flex; flex-direction: column; gap: 14px; }
+    #ozonstocks-form label.ozonstocks-check {
+      display: flex; gap: 8px; align-items: center; margin-bottom: 8px;
+      font-size: 13px; line-height: 1.3; color: var(--ink); cursor: pointer;
+    }
     #tab-direct table.ozon td.direct-ok { color: var(--ok); }
     #tab-direct table.ozon td.direct-bad { color: var(--bad); }
     .admin-keys-group { border: 1px solid var(--line); background: var(--card); padding: 12px 14px; margin: 0 0 12px; }
@@ -2672,6 +2676,10 @@
               <option value="">Все склады</option>
             </select>
           </div>
+          <label class="ozonstocks-check" for="ozonstocks-cost" title="Подтянуть из 1С среднюю себестоимость товаров за последние три месяца">
+            <input id="ozonstocks-cost" type="checkbox" autocomplete="off">
+            Учитывать себестоимость
+          </label>
           <button type="submit" id="ozonstocks-run">Сформировать</button>
           <button type="button" id="ozonstocks-live">Оперативный остаток</button>
         </form>
@@ -5576,12 +5584,21 @@
       fillOzonStocksSelect("ozonstocks-warehouse", warehouseNames, report.warehouse || "", "Все склады");
     }
 
-    function ozonStockQtyTable(headers, bodyRows, totals) {
+    function ozonStockQtyTable(headers, bodyRows, totals, label = "Итого, шт") {
       return `<div class="pnl-scroll"><table class="ozon">
         <thead><tr>${headers}</tr></thead>
         <tbody>${bodyRows}
-          <tr class="total"><td class="name">Итого, шт</td>${totals}</tr>
+          <tr class="total"><td class="name">${label}</td>${totals}</tr>
         </tbody></table></div>`;
+    }
+
+    function formatOzonStockMoney(n) {
+      if (n == null) return "—";
+      return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
+    }
+
+    function ozonStocksWithCost() {
+      return !!document.getElementById("ozonstocks-cost")?.checked;
     }
 
     function ozonStockQtyCells(row) {
@@ -5620,54 +5637,94 @@
         ? new Date(report.capturedAt).toLocaleString("ru-RU")
         : "—";
       const modeLabel = report.source === "live" ? "Оперативный остаток" : `Снимок за ${escapeHtml(report.date || "")}`;
+      const cost = report.cost || null;
+      const totalLabel = cost ? "Итого" : "Итого, шт";
       const qtyHead = `<th class="num">Свободно</th><th class="num">Резерв</th><th class="num">В пути</th><th class="num">Всего, шт</th>`;
-      const totalsBlock = `<div class="pnl-section"><h2>Итого по количествам</h2>
+      const sumHead = qtyHead + (cost ? `<th class="num">Себестоимость, ₽</th>` : "");
+      const sumCells = (r) => ozonStockQtyCells(r) + (cost ? `<td class="num">${formatOzonStockMoney(r.costTotal)}</td>` : "");
+      const itemHead = qtyHead + (cost ? `<th class="num">Себестоимость за шт, ₽</th><th class="num">Себестоимость всего, ₽</th>` : "");
+      const itemCells = (r) => ozonStockQtyCells(r) + (cost
+        ? `<td class="num">${formatOzonStockMoney(r.unitCost)}${r.costSource === "balance" ? "*" : ""}</td><td class="num">${formatOzonStockMoney(r.costTotal)}</td>`
+        : "");
+      const itemTotalCells = ozonStockQtyCells(totals) + (cost ? `<td class="num"></td><td class="num">${formatOzonStockMoney(totals.costTotal)}</td>` : "");
+      const costKpi = cost ? `<div class="kpi-strip">
+          <div class="bt"><div class="lab">Количество товара, шт</div><div class="val">${formatOzonStockNum(totals.total)}</div></div>
+          <div class="bt"><div class="lab">Себестоимость всего количества</div><div class="val">${formatOzonStockMoney(totals.costTotal)} ₽</div></div>
+        </div>` : "";
+      const totalsBlock = `<div class="pnl-section"><h2>${cost ? "Итого по количествам и себестоимости" : "Итого по количествам"}</h2>
+        ${costKpi}
         <div class="pnl-scroll"><table class="ozon">
-          <thead><tr>${qtyHead}</tr></thead>
-          <tbody><tr class="total">${ozonStockQtyCells(totals)}</tr></tbody>
+          <thead><tr>${sumHead}</tr></thead>
+          <tbody><tr class="total">${sumCells(totals)}</tr></tbody>
         </table></div>
         <p class="pnl-note">Строк: ${formatOzonStockNum(totals.rows)}</p>
       </div>`;
       const clusterBlock = byCluster.length
         ? `<div class="pnl-section"><h2>По кластерам</h2>${ozonStockQtyTable(
-          `<th>Кластер</th><th class="num">Складов</th>${qtyHead}`,
-          byCluster.map((c) => `<tr><td class="name">${escapeHtml(c.cluster)}</td><td class="num">${formatOzonStockNum(c.warehouses)}</td>${ozonStockQtyCells(c)}</tr>`).join(""),
-          `<td class="num">${formatOzonStockNum(byCluster.reduce((n, c) => n + (c.warehouses || 0), 0))}</td>${ozonStockQtyCells(totals)}`
+          `<th>Кластер</th><th class="num">Складов</th>${sumHead}`,
+          byCluster.map((c) => `<tr><td class="name">${escapeHtml(c.cluster)}</td><td class="num">${formatOzonStockNum(c.warehouses)}</td>${sumCells(c)}</tr>`).join(""),
+          `<td class="num">${formatOzonStockNum(byCluster.reduce((n, c) => n + (c.warehouses || 0), 0))}</td>${sumCells(totals)}`,
+          totalLabel
         )}</div>`
         : "";
       const summary = byWh.length
         ? `<div class="pnl-section"><h2>По складам</h2>${ozonStockQtyTable(
-          `<th>Склад</th><th>Кластер</th><th class="num">Строк</th>${qtyHead}`,
+          `<th>Склад</th><th>Кластер</th><th class="num">Строк</th>${sumHead}`,
           byWh.map((w) => `<tr>
               <td class="name">${escapeHtml(w.warehouse)}</td>
               <td>${escapeHtml(w.cluster || "")}</td>
               <td class="num">${formatOzonStockNum(w.rows)}</td>
-              ${ozonStockQtyCells(w)}
+              ${sumCells(w)}
             </tr>`).join(""),
-          `<td></td><td class="num">${formatOzonStockNum(totals.rows)}</td>${ozonStockQtyCells(totals)}`
+          `<td></td><td class="num">${formatOzonStockNum(totals.rows)}</td>${sumCells(totals)}`,
+          totalLabel
         )}</div>`
+        : "";
+      const items = cost ? (report.byItem || []) : [];
+      const itemBlock = items.length
+        ? `<div class="pnl-section"><h2>По товарам</h2><div class="pnl-scroll"><table class="ozon">
+          <thead><tr><th>Артикул</th><th>SKU</th><th>Товар</th>${itemHead}</tr></thead>
+          <tbody>${items.map((r) => `<tr>
+            <td>${escapeHtml(r.offerId || "")}</td>
+            <td>${escapeHtml(r.sku || "")}</td>
+            <td class="name">${escapeHtml(r.name || "")}</td>
+            ${itemCells(r)}
+          </tr>`).join("")}
+          <tr class="total"><td class="name" colspan="3">${totalLabel}</td>${itemTotalCells}</tr>
+          </tbody></table></div></div>`
         : "";
       const detail = `<div class="pnl-scroll"><table class="ozon">
         <thead><tr>
           ${showWh ? "<th>Склад</th><th>Кластер</th>" : ""}
           <th>Артикул</th><th>SKU</th><th>Товар</th>
-          ${qtyHead}
+          ${itemHead}
         </tr></thead>
         <tbody>${rows.map((r) => `<tr>
           ${showWh ? `<td class="name">${escapeHtml(r.warehouse || "")}</td><td>${escapeHtml(r.cluster || "")}</td>` : ""}
           <td>${escapeHtml(r.offerId || "")}</td>
           <td>${escapeHtml(r.sku || "")}</td>
           <td class="name">${escapeHtml(r.name || "")}</td>
-          ${ozonStockQtyCells(r)}
-        </tr>`).join("") || `<tr><td colspan="${showWh ? 9 : 7}">Нет строк</td></tr>`}
-        <tr class="total"><td class="name" colspan="${showWh ? 5 : 3}">Итого, шт</td>${ozonStockQtyCells(totals)}</tr>
+          ${itemCells(r)}
+        </tr>`).join("") || `<tr><td colspan="${(showWh ? 9 : 7) + (cost ? 2 : 0)}">Нет строк</td></tr>`}
+        <tr class="total"><td class="name" colspan="${showWh ? 5 : 3}">${totalLabel}</td>${itemTotalCells}</tr>
         </tbody>
       </table></div>`;
+      let costNote = report.costError ? `<p class="pnl-warn">${escapeHtml(report.costError)}</p>` : "";
+      if (cost) {
+        costNote += `<p class="pnl-note">Себестоимость — средняя по 1С за ${escapeHtml(cost.from)} – ${escapeHtml(cost.to)} (регистр «Себестоимость товаров»). Партии с нулевой стоимостью не учитываются.`
+          + (cost.fallback?.length ? ` * — за этот период движений со стоимостью не было, взята себестоимость остатка в 1С (${formatOzonStockNum(cost.fallback.length)} тов.).` : "")
+          + `</p>`;
+        if (cost.missing?.length) {
+          costNote += `<p class="pnl-warn">Без себестоимости: ${formatOzonStockNum(cost.missing.length)} тов., ${formatOzonStockNum(cost.missingQty)} шт. В итог себестоимости не вошли: ${escapeHtml(cost.missing.join(", "))}.</p>`;
+        }
+      }
       box.innerHTML = `<p class="pnl-note">${modeLabel} · снято ${escapeHtml(captured)}</p>`
         + (report.note ? `<p class="pnl-note">${escapeHtml(report.note)}</p>` : "")
+        + costNote
         + totalsBlock
         + clusterBlock
         + summary
+        + itemBlock
         + `<div class="pnl-section"><h2>Позиции</h2>${detail}</div>`;
     }
 
@@ -5689,9 +5746,11 @@
       if (btn) btn.disabled = true;
       if (liveBtn) liveBtn.disabled = true;
       ozonstocksErr("");
-      document.getElementById("ozonstocks-report").innerHTML = `<p class="pnl-note">Загружаем снимок остатков…</p>`;
+      const withCost = ozonStocksWithCost();
+      document.getElementById("ozonstocks-report").innerHTML = `<p class="pnl-note">${withCost ? "Загружаем снимок остатков и себестоимость из 1С…" : "Загружаем снимок остатков…"}</p>`;
       try {
         const q = new URLSearchParams({ date: day });
+        if (withCost) q.set("cost", "1");
         if (cluster) q.set("cluster", cluster);
         if (warehouse) q.set("warehouse", warehouse);
         const report = await api(`/api/ozonstocks?${q}`, { method: "GET" });
@@ -5719,9 +5778,11 @@
       if (btn) btn.disabled = true;
       if (liveBtn) liveBtn.disabled = true;
       ozonstocksErr("");
-      document.getElementById("ozonstocks-report").innerHTML = `<p class="pnl-note">Запрашиваем оперативный остаток в Ozon…</p>`;
+      const withCost = ozonStocksWithCost();
+      document.getElementById("ozonstocks-report").innerHTML = `<p class="pnl-note">${withCost ? "Запрашиваем оперативный остаток в Ozon и себестоимость из 1С…" : "Запрашиваем оперативный остаток в Ozon…"}</p>`;
       try {
         const q = new URLSearchParams();
+        if (withCost) q.set("cost", "1");
         if (cluster) q.set("cluster", cluster);
         if (warehouse) q.set("warehouse", warehouse);
         const report = await api(`/api/ozonstocks/live?${q}`, { method: "GET" });

@@ -36,6 +36,7 @@ import {
 import { loadWbProfit, defaultWbRange } from "./lib/load-wb.mjs";
 import { loadWbFbsSuppliesReport, getWbFbsSupplyQr, deliverWbFbsSupplyAndQr } from "./lib/load-wb-fbs-supplies.mjs";
 import { loadDirectReport, defaultDirectRange } from "./lib/load-direct.mjs";
+import { attachOzonStocksCost } from "./lib/ozon-stocks-cost.mjs";
 import { listAdminKeys, saveAdminKeys } from "./lib/admin-keys.mjs";
 import { keysLockStatus, keysUnlocked, lockKeys, setupKeysPassword, unlockKeys } from "./lib/keys-lock.mjs";
 import { resetGscAuthCache } from "./lib/gsc.mjs";
@@ -1149,7 +1150,7 @@ const server = createServer(async (req, res) => {
       const cluster = String(url.searchParams.get("cluster") || "");
       try {
         const data = await loadOzonStocksReport(day, warehouse, cluster);
-        return json(res, 200, data);
+        return json(res, 200, url.searchParams.get("cost") === "1" ? await attachOzonStocksCost(data) : data);
       } catch (err) {
         const msg = String(err.message || err);
         console.error(err);
@@ -1166,7 +1167,7 @@ const server = createServer(async (req, res) => {
       const cluster = String(url.searchParams.get("cluster") || "");
       try {
         const data = await loadOzonStocksLive(warehouse, cluster);
-        return json(res, 200, data);
+        return json(res, 200, url.searchParams.get("cost") === "1" ? await attachOzonStocksCost(data) : data);
       } catch (err) {
         const msg = String(err.message || err);
         console.error(err);
